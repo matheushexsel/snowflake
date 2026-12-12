@@ -1,8 +1,8 @@
 // Home page behaviour: city search, free preview, Paddle checkout. Text comes from window.T (the page's language).
 const $ = id => document.getElementById(id), T = window.T;
 const tr = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]);
-for (let h = 0; h < 24; h++) { const p = String(h).padStart(2, '0'); $('hour').add(new Option(p + ':00 - ' + p + ':59', h)); }
-$('date').max = new Date(Date.now() - 8 * 864e5).toISOString().slice(0, 10);
+if ($('f')) for (let h = 0; h < 24; h++) { const p = String(h).padStart(2, '0'); $('hour').add(new Option(p + ':00 - ' + p + ':59', h)); }
+if ($('f')) $('date').max = new Date(Date.now() - 8 * 864e5).toISOString().slice(0, 10);
 let place = null, timer, priceLabel = '$19', demo = true, paddle = null;
 const showPrice = () => document.querySelectorAll('.price').forEach(el => { el.textContent = priceLabel; });
 
@@ -15,7 +15,7 @@ document.querySelectorAll('[data-lang]').forEach(a => a.addEventListener('click'
 // The server confirms the payment with Paddle itself before it renders anything.
 function paid(txn) {
   try { Paddle.Checkout.close(); } catch {}
-  const p = document.createElement('p'); p.className = 'note'; p.textContent = T.paid; $('out').append(p);
+  const p = document.createElement('p'); p.className = 'note'; p.textContent = T.paid; if ($('out')) $('out').append(p);
   location.href = '/download?txn=' + encodeURIComponent(txn);
 }
 fetch('/api/config').then(r => r.json()).then(c => {
@@ -34,6 +34,7 @@ fetch('/api/config').then(r => r.json()).then(c => {
   document.head.append(sc);
 }).catch(() => {});
 
+if ($('f')) {
 $('place').addEventListener('input', () => {
   place = null; clearTimeout(timer);
   const q = $('place').value.trim();
@@ -75,3 +76,4 @@ $('f').addEventListener('submit', async e => {
     $('out').replaceChildren(el('p', T.out_empty, 'muted')); $('err').textContent = err.message || T.err_generic;
   } finally { $('go').disabled = false; }
 });
+}

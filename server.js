@@ -69,23 +69,26 @@ const app = express();
 app.use(express.json({ limit: '10kb' }));
 app.use(express.static(path.join(__dirname, 'public'))); // on Vercel the CDN serves /public itself
 
-// --- home page, one address per language ---
+// --- site pages: a few short pages, each with one address per language ---
 // "/" answers in the visitor's language: English is served there, any other language is
 // sent to its own address ("/pt", "/es", ...) so search engines can index each one.
 app.get('/', (req, res) => {
   const lang = detect(req);
   res.set({ 'Cache-Control': 'private, no-cache', Vary: 'Accept-Language, Cookie' });
   if (lang !== 'en') return res.redirect(302, '/' + lang);
-  res.type('html').send(pages.home('en', BASE_URL));
+  res.type('html').send(pages.page('en', BASE_URL, ''));
 });
-for (const lang of LANGS.filter(l => l !== 'en'))
-  app.get('/' + lang, (_q, res) => res.set('Cache-Control', 'public, max-age=0, s-maxage=3600').type('html').send(pages.home(lang, BASE_URL)));
+for (const lang of LANGS) for (const name of pages.PAGES) {
+  if (lang === 'en' && !name) continue;
+  app.get(pages.pathFor(lang, name), (_q, res) => res.set('Cache-Control', 'public, max-age=0, s-maxage=3600').type('html').send(pages.page(lang, BASE_URL, name)));
+}
 app.get('/robots.txt', (_q, res) => res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /download\nDisallow: /v/\nSitemap: ${BASE_URL}/sitemap.xml\n`));
 app.get('/sitemap.xml', (_q, res) => {
-  const loc = l => BASE_URL + (l === 'en' ? '/' : '/' + l);
-  const alt = LANGS.map(l => `<xhtml:link rel="alternate" hreflang="${l}" href="${loc(l)}"/>`).join('') + `<xhtml:link rel="alternate" hreflang="x-default" href="${BASE_URL}/"/>`;
+  const loc = (l, n) => BASE_URL + pages.pathFor(l, n);
+  const entry = n => LANGS.map(l => `<url><loc>${loc(l, n)}</loc>` + LANGS.map(a => `<xhtml:link rel="alternate" hreflang="${a}" href="${loc(a, n)}"/>`).join('') +
+    `<xhtml:link rel="alternate" hreflang="x-default" href="${loc('en', n)}"/></url>`).join('');
   res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">` +
-    LANGS.map(l => `<url><loc>${loc(l)}</loc>${alt}</url>`).join('') + '</urlset>\n');
+    pages.PAGES.map(entry).join('') + '</urlset>\n');
 });
 
 app.get('/api/config', (_q, res) => res.json({ price: PRICE_CENTS / 100, demo: DEMO, paddle: PADDLE_KEY ? { token: PADDLE_TOKEN, priceId: PADDLE_PRICE, env: PADDLE_ENV } : null }));

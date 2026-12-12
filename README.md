@@ -113,7 +113,7 @@ about 0.35 GB and 120 s on the development machine.
 
 ## Languages and search engines
 
-- The home page exists in English (`/`), Portuguese (`/pt`), Spanish (`/es`), French (`/fr`), German (`/de`) and Italian (`/it`). All copy lives in `src/i18n.js`; `src/page.js` renders the pages.
+- The site is six short pages (home, `/create`, `/examples`, `/how-it-works`, `/gift`, `/faq`), each in English (no prefix), Portuguese (`/pt/...`), Spanish (`/es/...`), French (`/fr/...`), German (`/de/...`) and Italian (`/it/...`). All copy lives in `src/i18n.js`; `src/page.js` renders the pages.
 - `/` picks the language from a `lang` cookie (set by the footer links), then the visitor's country (`x-vercel-ip-country`), then the browser's `Accept-Language`, then English. Non-English visitors are redirected to their language's address.
 - Each page carries a canonical link, `hreflang` alternates, Open Graph and Twitter tags, and JSON-LD (Organization, WebSite, Product, FAQPage). `/robots.txt` and `/sitemap.xml` are generated from `BASE_URL`.
 - The gallery images in `public/examples` use invented names and are made with `scripts/gallery.js`. Their QR code opens the home page; they are not issued certificates.
