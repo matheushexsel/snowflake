@@ -17,6 +17,12 @@ const EXAMPLES = [
 const CLIENT_KEYS = ['f_time_unknown', 'out_empty', 'out_wait', 'out_alt', 'fact_no', 'fact_grew', 'fact_ground', 'buy', 'buy_note', 'buy_demo', 'paid',
   'err_city', 'err_generic', 'err_checkout', 'err_name', 'err_date', 'err_1940', 'err_time', 'err_place'];
 
+// Visit counts and page speed, served by the host (the scripts only exist on Vercel).
+// The verification page is left out: its address carries the certificate's details.
+const STATS = `<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};window.si=window.si||function(){(window.siq=window.siq||[]).push(arguments)};</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<script defer src="/_vercel/speed-insights/script.js"></script>
+`;
 function head(t, lang, base, title, desc, extra = '') {
   return `<!doctype html>
 <html lang="${lang === 'pt' ? 'pt-BR' : lang}">
@@ -27,7 +33,7 @@ function head(t, lang, base, title, desc, extra = '') {
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
-${extra}</head>`;
+${STATS}${extra}</head>`;
 }
 
 // The site is a handful of short pages. Slugs are the same in every language.
@@ -181,7 +187,8 @@ ${ld.map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/<
 }
 
 /** What the QR code opens. r = the verified request, or null. */
-function verify(lang, base, r, token, certId) {
+const verify = (...a) => verifyHtml(...a).replace(STATS, '');
+function verifyHtml(lang, base, r, token, certId) {
   const t = STR[lang], e = k => esc(t[k]);
   const robots = '<meta name="robots" content="noindex">\n';
   const homeLink = `<p><a class="btn cta" href="${pathFor(lang, 'create')}">${e('v_home')}</a></p>`;
