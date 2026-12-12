@@ -9,21 +9,21 @@ const { prepare, renderFlake } = require('./render');
 const { composePoster, tintFor, PRINT_WIDTH } = require('./poster');
 const cert = require('./cert');
 
-const GRID_R = 400;     // simulation resolution — fixed, so preview and print are the same crystal
-const GRID_FILL = 0.62; // stop well before the edge so the boundary never shapes the crystal
+const GRID_R = +(process.env.GRID_R || 800);     // simulation resolution — fixed, so preview and print are the same crystal
+const GRID_FILL = 0.8;
 
 async function describe(request) {
   const wx = await getBirthWeather(request.lat, request.lon, request.date, request.hour);
   const identity = cert.identity(request);
   const design = designCrystal(wx.hours, identity);
-  const sim = grow({ R: GRID_R, beta: design.beta, stages: design.stages, schedule: design.schedule, fill: GRID_FILL });
+  const sim = grow({ R: GRID_R, rho: design.rho, stages: design.stages, fill: GRID_FILL });
   const { type } = classify(sim, design);
   // fingerprint of the crystal's exact shape (which cells are ice)
   const shape = Buffer.alloc(sim.frozenAt.length);
   for (let i = 0; i < shape.length; i++) shape[i] = sim.frozenAt[i] >= 0 ? 1 : 0;
   const fingerprint = crypto.createHash('sha256').update(shape).digest('hex').slice(0, 40);
   const seed = crypto.createHash('sha256').update(identity).digest().readInt32LE(0);
-  const info = { id: cert.certId(request), type, fingerprint, summary: design.summary, ground: wx.at };
+  const info = { steps: sim.steps, id: cert.certId(request), type, fingerprint, summary: design.summary, ground: wx.at };
   return { prep: prepare(sim, seed), design, info };
 }
 
@@ -33,13 +33,17 @@ async function describe(request) {
  */
 async function generate(request, opt) {
   const { prep, design, info } = await describe(request);
-  const width = opt.hd ? PRINT_WIDTH : 1080;
-  const flake = renderFlake(prep, Math.round(width * 0.80), tintFor(design.summary.cloudTemp));
-  const png = await composePoster({
-    flake, request, width, site: opt.site,
-    verifyUrl: `${opt.baseUrl}/v/${cert.sign(request)}`, watermark: !opt.hd,
-  });
-  return { png, info };
+  const tint = tintFor(design.summary.cloudTemp);
+  const verifyUrl = `${opt.baseUrl}/v/${cert.sign(request)}`;
+  const make = hd => {
+    const width = hd ? PRINT_WIDTH : 1080;
+    return composePoster({ flake: renderFlake(prep, Math.round(width * 0.80), tint), request, width, site: opt.site, verifyUrl, watermark: !hd });
+  };
+  // Growing the crystal is the slow part, so one run can produce both the preview and the print file.
+  const out = { info };
+  if (opt.preview) out.preview = await make(false);
+  if (opt.hd) out.png = await make(true);
+  return out;
 }
 
 /** Just the crystal on black (used by the verification page). */

@@ -22,12 +22,21 @@ function run(data) {
       running++;
       const w = new Worker(path.join(__dirname, 'src/worker.js'), { workerData: data });
       const done = fn => v => { running--; (waiting.shift() || (() => {}))(); fn(v); };
-      w.once('message', done(m => m.ok ? resolve({ png: Buffer.from(m.png), info: m.info }) : reject(new Error(m.error))));
+      w.once('message', done(m => m.ok ? resolve({ png: m.png && Buffer.from(m.png), preview: m.preview && Buffer.from(m.preview), info: m.info }) : reject(new Error(m.error))));
       w.once('error', done(reject));
     };
     running < MAX_JOBS ? start() : waiting.push(start);
   });
 }
+
+// Growing a crystal takes a minute or more, so finished renders are held briefly in memory
+// (never on disk) to avoid growing the same crystal twice. Keyed by the signed order/cert token.
+const cache = new Map(); const CACHE_MAX = 10, CACHE_MS = 60 * 60 * 1000;
+function cachePut(key, value) {
+  cache.set(key, { value, at: Date.now() });
+  for (const [k, v] of cache) if (cache.size > CACHE_MAX || Date.now() - v.at > CACHE_MS) cache.delete(k); else break;
+}
+function cacheGet(key) { const e = cache.get(key); return e && Date.now() - e.at < CACHE_MS ? e.value : null; }
 
 function parseRequest(b) {
   const name = String(b.name || '').replace(/\s+/g, ' ').trim();
@@ -58,8 +67,10 @@ app.post('/api/preview', async (req, res) => {
   try {
     const request = parseRequest(req.body);
     request.serial = cert.newSerial(); // every order gets its own serial → its own crystal
-    const { png, info } = await run({ kind: 'poster', request, opt: { hd: false, baseUrl: BASE_URL, site: SITE } });
-    res.json({ image: 'data:image/png;base64,' + png.toString('base64'), info, order: cert.sign(request, 'order') });
+    const order = cert.sign(request, 'order');
+    const { png, preview, info } = await run({ kind: 'poster', request, opt: { hd: true, preview: true, baseUrl: BASE_URL, site: SITE } });
+    cachePut(order, { png, info }); // the print file, ready if they buy
+    res.json({ image: 'data:image/png;base64,' + preview.toString('base64'), info, order });
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
 
@@ -102,7 +113,7 @@ app.get('/download', async (req, res) => {
     // certificate; in that (astronomically unlikely) case we draw a new serial and grow again.
     let png, info;
     for (let attempt = 0; ; attempt++) {
-      ({ png, info } = await run({ kind: 'poster', request, opt: { hd: true, baseUrl: BASE_URL, site: SITE } }));
+      ({ png, info } = (attempt === 0 && cacheGet(order)) || await run({ kind: 'poster', request, opt: { hd: true, baseUrl: BASE_URL, site: SITE } }));
       if (registry.claim(info.fingerprint, info.id)) break;
       if (attempt >= 3) throw new Error('Could not issue a unique crystal. Please contact support.');
       request.serial = cert.newSerial();
@@ -125,13 +136,18 @@ app.get('/v/:token', (req, res) => {
     <p>${esc(prettyDate(r.date, r.hour))} · ${esc(r.label)}</p>
     <img src="/v/${esc(req.params.token)}/flake.png" alt="The snowflake, re-grown live from the weather record" width="520" height="520">
     <p class="id">${cert.certId(r)}</p>
-    <p class="muted">This crystal is being re-grown right now from the archived weather above ${(+r.lat).toFixed(2)}°, ${(+r.lon).toFixed(2)}° on that date. It should match the print exactly. The details above are read from the signed code itself — we keep no record of them.</p>`));
+    <p class="muted">This crystal is being re-grown right now (it takes a minute or two to appear) from the archived weather above ${(+r.lat).toFixed(2)}°, ${(+r.lon).toFixed(2)}° on that date. It should match the print exactly. The details above are read from the signed code itself — we keep no record of them.</p>`));
 });
 
 app.get('/v/:token/flake.png', async (req, res) => {
   const request = cert.verify(req.params.token);
   if (!request) return res.sendStatus(404);
-  try { const { png } = await run({ kind: 'flake', request }); res.type('png').send(png); }
+  try {
+    const hit = cacheGet('v:' + req.params.token);
+    const png = hit || (await run({ kind: 'flake', request })).png;
+    if (!hit) cachePut('v:' + req.params.token, png);
+    res.type('png').send(png);
+  }
   catch (e) { res.status(502).send(e.message); }
 });
 

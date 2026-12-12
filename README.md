@@ -16,11 +16,15 @@ real weather record, on a print-ready certificate with a verifiable QR code.
    picks the habit (stars near −15 °C, plates/prisms either side), supersaturation picks how
    branched it is, pressure sets the diffusion rate. For warm births the air is lifted to the
    cloud layer above the freezing level (standard 6.5 °C/km lapse rate).
-3. **Growth** (`src/sim.js`) — Reiter's hexagonal cellular automaton (vapour diffusion +
-   freezing), with parameters that change as the crystal grows: each hour after birth is one
-   radial band. Unknown birth time → the whole 24 h of the day is used.
+3. **Growth** (`src/sim.js`, `native/gg.c` → `native/gg.wasm`) — the Gravner–Griffeath
+   mesoscopic snow-crystal model (vapour diffusion, freezing, attachment, melting on a
+   hexagonal lattice), which produces real facets, ridges, ribs and sector lines. Parameters
+   change stage by stage as the crystal grows: each hour after birth is a band of growth.
+   Unknown birth time → the whole 24 h of the day is used. Only one 30° wedge is simulated
+   and unfolded by symmetry. Grid radius 800 cells; a crystal takes 15 s – 2.5 min to grow.
+   The compiled `gg.wasm` is committed; rebuild with `npm run build:wasm` (needs clang + wasm-ld).
 4. **Render + certificate** (`src/render.js`, `src/poster.js`) — dark-field "photomicrograph"
-   shading on pure black; 5400 × 7200 px PNG (18 × 24 in at 300 dpi). One fixed layout:
+   shading of the simulated ice thickness on pure black; 5400 × 7200 px PNG (18 × 24 in at 300 dpi). One fixed layout:
    black panel, name / date / place bottom-left, QR + website bottom-right.
 5. **Verification** (`src/cert.js`) — the QR holds the birth details, the certificate's random
    serial and an HMAC signature. `/v/<token>` checks the signature and re-grows the crystal live.
@@ -46,6 +50,8 @@ real weather record, on a print-ready certificate with a verifiable QR code.
 - Stripe path is written but has not been run against a real Stripe account.
 - Open-Meteo's free tier is non-commercial; a paid API plan is needed to sell.
 - Fonts used on the certificate: Inter, Bitstream Charter, JetBrains Mono — install on the server.
-- Add rate limiting on `/api/preview` (each preview costs ~10 s of CPU).
+- Previews hold the HTTP request open for up to a few minutes; put a job queue + progress
+  polling in front before real traffic.
+- Add rate limiting on `/api/preview` (each preview costs up to ~2.5 min of CPU).
 - The growth algorithm must stay frozen once certificates are sold, or old QR codes will
   re-grow a different crystal. Version it (`v` field in the token) before changing anything.

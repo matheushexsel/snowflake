@@ -65,7 +65,7 @@ $('f').addEventListener('submit', async e => {
   e.preventDefault(); $('err').textContent = '';
   if (!place) { $('err').textContent = 'Please choose your city from the list.'; return; }
   $('go').disabled = true;
-  $('out').innerHTML = '<div class="spin"></div><p class="muted">Reading the sky and growing your crystal…<br>this takes about fifteen seconds.</p>';
+  $('out').innerHTML = '<div class="spin"></div><p class="muted">Reading the sky and growing your crystal…<br>every crystal is grown from scratch, so this takes one to three minutes.</p>';
   try {
     const short = [place.name, place.country].filter(Boolean).join(', ');
     const r = await fetch('/api/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' },

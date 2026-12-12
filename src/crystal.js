@@ -73,37 +73,40 @@ function designCrystal(hours, identity) {
   const gauss = () => (rand() + rand() + rand() + rand() - 2) * 1.73;
 
   const meanD = conds.reduce((a, c) => a + c.dendricity, 0) / n;
+  const meanSat = conds.reduce((a, c) => a + c.sat, 0) / n;
   const first = conds[0];
-  // background vapour: dendritic → thin, starved air between arms; plates → rich air
-  const beta = clamp(lerp(0.52, 0.37, meanD) + 0.02 * (rand() - 0.5), 0.36, 0.8);
+  // rho: vapour density of the air the crystal grows in (fixed for the whole fall)
+  const rho = clamp(0.47 + 0.09 * meanSat + 0.02 * (rand() - 0.5), 0.46, 0.58);
 
-  const SUB = 3; // turbulence steps per hour of weather
+  // Gravner–Griffeath parameters per growth stage.
+  //  beta  – how hard it is for ice to attach at a tip or flat face: high → faceted plates, low → dendrites
+  //  alpha/theta – "knife-edge" attachment in concave corners: high → filled sectors
+  //  kappa – fraction of vapour freezing directly; mu – melting back to vapour (smooths, slows)
+  const SUB = 2; // turbulence steps per hour of weather
   const stages = [];
   conds.forEach((c, i) => {
     const nx = conds[Math.min(n - 1, i + 1)];
     for (let k = 0; k < SUB; k++) {
-      const f = k / SUB, d = lerp(c.dendricity, nx.dendricity, f);
-      // gamma: vapour freezing straight onto the surface. High → faceted plates. Low → dendrites.
-      const gamma = Math.exp(lerp(Math.log(0.0035), Math.log(0.0003), d) + 0.4 * gauss());
-      const alpha = clamp(lerp(0.8, 1.9, (900 - c.Pc) / 600) + 0.1 * gauss(), 0.7, 2);
-      const weather = k === 0 && i > 0 ? 0.2 * (c.sat - conds[i - 1].sat) : 0;
-      stages.push({ gamma, alpha, pulse: clamp(weather + 0.006 * gauss(), -0.022, 0.022) });
+      const f = k / SUB, d = clamp(0.3 + 0.7 * lerp(c.dendricity, nx.dendricity, f) + 0.12 * gauss(), 0, 1);
+      const weather = k === 0 && i > 0 ? 0.5 * (c.sat - conds[i - 1].sat) : 0;
+      stages.push({
+        beta: clamp(lerp(1.44, 1.16, d) + 0.05 * gauss(), 1.08, 1.48),
+        alpha: clamp(lerp(0.26, 0.08, d) + 0.03 * gauss(), 0.02, 0.4),
+        theta: clamp(lerp(0.06, 0.022, d) + 0.006 * gauss(), 0.008, 0.1),
+        kappa: Math.exp(lerp(Math.log(0.012), Math.log(0.003), d) + 0.3 * gauss()),
+        mu: clamp(lerp(0.045, 0.07, d) + 0.012 * gauss(), 0.015, 0.1),
+        gamma: 0.00005,
+        pulse: clamp(1 + weather + 0.03 * gauss(), 0.9, 1.1),
+      });
     }
   });
   const ns = stages.length;
-
-  const schedule = p => {
-    const x = clamp(p, 0, 0.9999) * ns;
-    const i = Math.floor(x), f = x - i;
-    const a = stages[i], b = stages[Math.min(ns - 1, i + 1)];
-    return { gamma: Math.exp(lerp(Math.log(a.gamma), Math.log(b.gamma), f)), alpha: lerp(a.alpha, b.alpha, f), pulse: a.pulse };
-  };
 
   const meanT = conds.reduce((a, c) => a + c.Tc, 0) / n;
   const meanS = conds.reduce((a, c) => a + c.sat, 0) / n;
   const spreadD = Math.max(...conds.map(c => c.dendricity)) - Math.min(...conds.map(c => c.dendricity));
   return {
-    beta, stages: ns, schedule, meanD, spreadD,
+    rho, stages, meanD, spreadD,
     summary: {
       cloudTemp: +meanT.toFixed(1), nucleationTemp: +first.Tc.toFixed(1),
       saturation: Math.round(meanS * 100), altitudeKm: +(first.offset + Math.max(0, hours[0].T) / LAPSE).toFixed(1),

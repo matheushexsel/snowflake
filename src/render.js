@@ -51,14 +51,15 @@ function noiseField(F, cell, rnd) {
 
 /** Build the fine-resolution ice fields once per crystal; reuse for preview and print. */
 function prepare(sim, seed = 1) {
-  const { R, W, frozenAt, radius, steps } = sim;
+  const { R, W, frozenAt, mass: simMass, radius } = sim;
   const pad = 10, half = radius + pad, M = 2 * half + 1;
-  const mask = new Float32Array(M * M), band = new Float32Array(M * M), dist = new Float32Array(M * M);
+  const mask = new Float32Array(M * M), mass = new Float32Array(M * M), dist = new Float32Array(M * M);
   for (let r = -half; r <= half; r++)
     for (let q = -half; q <= half; q++) {
       const f = frozenAt[(r + R) * W + q + R], i = (r + half) * M + q + half;
+      if (Math.abs(q) >= R || Math.abs(r) >= R) continue;
       mask[i] = f >= 0 ? 1 : 0;
-      band[i] = f >= 0 ? f / steps : 1;
+      mass[i] = f >= 0 ? Math.min(3, simMass[(r + R) * W + q + R]) : 0;
     }
   // distance to the nearest edge, in cells (hex metric), capped
   const CAP = 16, off = [1, -1, M, -M, M - 1, -M + 1];
@@ -72,27 +73,18 @@ function prepare(sim, seed = 1) {
     }
     frontier = nxt;
   }
-  // ribs: the medial axis of every arm and branch carries a raised ridge
-  const rib = new Float32Array(M * M);
-  for (let y = 1; y < M - 1; y++) for (let i = y * M + 1; i < y * M + M - 1; i++) {
-    const d = dist[i];
-    if (d < 2) continue;
-    let top = true; for (const o of off) if (dist[i + o] > d) { top = false; break; }
-    if (top) rib[i] = Math.min(1, d / 5);
-  }
-  const ribS = hexBlur(rib, M, 1), bandS = hexBlur(band, M, 2);
+  // Thickness of the ice: the simulated ice mass (ridges, ribs and sector lines are where
+  // the model deposited more ice), with a rounded rim where the plate meets the air.
+  const massS = hexBlur(mass, M, 6);
   const h = new Float32Array(M * M);
   for (let i = 0; i < M * M; i++) {
     if (!mask[i]) continue;
-    const d = dist[i];
-    const slab = 1 - Math.exp(-d / 2.0);                       // rounded rim, flat plateau
-    const steps_ = 0.5 + 0.5 * Math.cos(bandS[i] * Math.PI * 2 * 22); // growth terraces
-    const hollow = d > 4 ? -0.10 * smooth(4, 9, d) : 0;         // large plates are slightly dished
-    h[i] = 0.62 * slab + 1.1 * ribS[i] + 0.09 * steps_ * slab + 0.22 * (1 - bandS[i]) * slab + hollow;
+    const slab = 1 - Math.exp(-dist[i] / 2.6);
+    h[i] = 0.42 * slab + 0.30 * massS[i];
   }
   const K = 3;
   const up = upsample(hexBlur(h, M, 1), M, K), F = up.F;
-  const hf = hexBlur(up.data, F, 3);
+  const hf = hexBlur(up.data, F, 2);
   const mf = hexBlur(upsample(hexBlur(Float32Array.from(mask), M, 1), M, K).data, F, 3);
   // surface micro-texture (frost grain), not six-fold symmetric
   const rnd = mulberry(seed);
@@ -139,14 +131,14 @@ function renderFlake(prep, size, tint = [0.74, 0.88, 1.0]) {
       const s1 = Math.pow(d1, 22) * sl2 * 4.5, s2 = Math.pow(d2, 12) * sl2 * 2.2;
       const rim = smooth(0.38, 0.5, m) * (1 - smooth(0.5, 0.78, m)); // thin bright outline
       const body = 0.05 + 0.07 * h;
-      const base = body + 1.05 * dark + 0.75 * rim;
+      const base = body + 1.05 * dark + 0.22 * rim;
       let R_ = base * tint[0] + s1 + s2 * 0.30;
       let G_ = base * tint[1] + s1 + s2 * 0.55;
       let B_ = base * tint[2] + s1 * 1.02 + s2 * 1.0;
       const o = (py * size + px) * 3;
-      out[o] = 255 * cover * (1 - Math.exp(-1.9 * R_));
-      out[o + 1] = 255 * cover * (1 - Math.exp(-1.9 * G_));
-      out[o + 2] = 255 * cover * (1 - Math.exp(-1.9 * B_));
+      out[o] = 255 * cover * (1 - Math.exp(-2.5 * R_));
+      out[o + 1] = 255 * cover * (1 - Math.exp(-2.5 * G_));
+      out[o + 2] = 255 * cover * (1 - Math.exp(-2.5 * B_));
     }
   }
   return { data: out, size };
