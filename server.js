@@ -127,6 +127,22 @@ async function paypal(path, init = {}) {
   return fetch(PAYPAL_API + path, { ...init, headers: { Authorization: 'Bearer ' + ppToken.value, 'content-type': 'application/json', ...(init.headers || {}) } });
 }
 // PayPal's custom_id holds 127 characters, too few for the order token, so it carries the token's hash.
+// The order token travels through PayPal's return address sealed (AES-256-GCM with a key derived
+// from the signing secret), so PayPal cannot read the name or birth details inside it and the
+// buyer can finish in any browser.
+const crypto = require('crypto');
+const sealKey = () => crypto.createHash('sha256').update('order-seal:' + cert.secret()).digest();
+function seal(text) {
+  const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', sealKey(), iv);
+  return Buffer.concat([iv, c.update(text, 'utf8'), c.final(), c.getAuthTag()]).toString('base64url');
+}
+function unseal(k) {
+  try {
+    const b = Buffer.from(String(k), 'base64url'), d = crypto.createDecipheriv('aes-256-gcm', sealKey(), b.subarray(0, 12));
+    d.setAuthTag(b.subarray(b.length - 16));
+    return Buffer.concat([d.update(b.subarray(12, b.length - 16)), d.final()]).toString('utf8');
+  } catch (e) { return ''; }
+}
 const orderHash = order => require('crypto').createHash('sha256').update(order).digest('hex');
 
 // Opens a checkout for one certificate. The payment is tied to the signed order token (in the
@@ -143,7 +159,7 @@ app.post('/api/checkout', express.json({ limit: '4kb' }), async (req, res) => {
       r = await paypal('/v2/checkout/orders', { method: 'POST', body: JSON.stringify({
         intent: 'CAPTURE',
         purchase_units: [{ custom_id: orderHash(order), description: SITE + ' snowflake certificate', amount: { currency_code: p.currency, value: p.value } }],
-        payment_source: { paypal: { experience_context: { brand_name: SITE, shipping_preference: 'NO_SHIPPING', user_action: 'PAY_NOW', landing_page: 'GUEST_CHECKOUT', return_url: BASE_URL + back + '?paid=paypal', cancel_url: BASE_URL + back } } },
+        payment_source: { paypal: { experience_context: { brand_name: SITE, shipping_preference: 'NO_SHIPPING', user_action: 'PAY_NOW', landing_page: 'GUEST_CHECKOUT', return_url: BASE_URL + back + '?paid=paypal&k=' + seal(order), cancel_url: BASE_URL + back } } },
       }) });
       const j = await r.json().catch(() => ({}));
       url = ((j.links || []).find(l => l.rel === 'payer-action' || l.rel === 'approve') || {}).href;
@@ -244,7 +260,7 @@ async function paidOrder(pay) {
 app.get('/download', async (req, res) => {
   try {
     let order;
-    if (req.query.pp && PROVIDER === 'paypal' && CHECKOUT) order = await paidPaypal(String(req.query.pp), String(req.query.o || ''));
+    if (req.query.pp && PROVIDER === 'paypal' && CHECKOUT) order = await paidPaypal(String(req.query.pp), req.query.k ? unseal(req.query.k) : String(req.query.o || ''));
     else if (req.query.pay && PROVIDER === 'dodo' && CHECKOUT) order = await paidOrder(String(req.query.pay));
     else if (req.query.demo && DEMO) order = String(req.query.demo);
     else throw new Error(CHECKOUT ? 'Missing payment reference.' : 'Checkout is not configured.');

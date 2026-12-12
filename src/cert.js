@@ -49,4 +49,4 @@ function certId(request) {
   return `SNW-${h.slice(0, 4)}-${h.slice(4, 8)}-${h.slice(8, 12)}`;
 }
 
-module.exports = { sign, verify, certId, identity, newSerial };
+module.exports = { sign, verify, certId, identity, newSerial, secret };

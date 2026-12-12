@@ -14,7 +14,7 @@ const EXAMPLES = [
   { slug: 'amara', name: 'Amara Okafor', place: 'Lagos, Nigeria' },
 ];
 
-const CLIENT_KEYS = ['f_time_unknown', 'out_empty', 'out_wait', 'out_alt', 'fact_no', 'fact_grew', 'fact_ground', 'buy', 'buy_note', 'buy_demo', 'paid',
+const CLIENT_KEYS = ['f_time_unknown', 'out_empty', 'out_wait', 'out_alt', 'fact_no', 'fact_grew', 'fact_ground', 'buy', 'buy_note', 'buy_demo', 'paid', 'paid_btn',
   'err_city', 'err_generic', 'err_checkout', 'err_name', 'err_date', 'err_1940', 'err_time', 'err_place'];
 
 // Visit counts and page speed, served by the host (the scripts only exist on Vercel).
