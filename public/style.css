@@ -100,3 +100,10 @@ section.first h1{text-align:center;font-size:clamp(30px,4.4vw,46px)}
 .tiles p{margin:0 0 14px;font-size:14.5px}
 .tiles span{color:var(--accent);font-weight:600;font-size:14px}
 p.center{margin-top:34px}
+
+.legal{max-width:760px;margin-inline:auto;text-align:left}
+.legal h1{text-align:left}
+.legal h2{font-size:1.15rem;margin:28px 0 6px;text-align:left}
+.legal p{line-height:1.65}
+.legal a,.legal-links a{color:var(--accent)}
+.legal-links{font-size:.9rem}
