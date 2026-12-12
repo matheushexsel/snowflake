@@ -4,7 +4,7 @@ const crypto = require('crypto');
 const sharp = require('sharp');
 const { getBirthWeather } = require('./weather');
 const { designCrystal, classify } = require('./crystal');
-const { grow } = require('./sim');
+const { grow: growSim } = require('./sim');
 const { columnar, triangulate } = require('./shapes');
 const { prepare, renderFlake } = require('./render');
 const { composePoster, tintFor, PRINT_WIDTH } = require('./poster');
@@ -13,7 +13,9 @@ const cert = require('./cert');
 const GRID_R = +(process.env.GRID_R || 800);     // simulation resolution: fixed, so preview and print are the same crystal
 const GRID_FILL = 0.8;
 
-async function describe(request) {
+async function describe(request, onProgress) {
+  const tick = onProgress && (f => onProgress(0.03 + 0.87 * f));   // growth is most of the wait
+  const grow = o => growSim({ ...o, onProgress: tick });
   const wx = await getBirthWeather(request.lat, request.lon, request.date, request.hour);
   const identity = cert.identity(request);
   const design = designCrystal(wx.hours, identity);
@@ -40,8 +42,9 @@ async function describe(request) {
  * @param {object} request {name,date,hour,label,lat,lon,serial}
  * @param {object} opt {hd:boolean, baseUrl:string, site:string}
  */
-async function generate(request, opt) {
-  const { prep, design, info, view } = await describe(request);
+async function generate(request, opt, onProgress) {
+  const { prep, design, info, view } = await describe(request, onProgress);
+  if (onProgress) onProgress(0.93);
   const tint = tintFor(design.summary.cloudTemp);
   const verifyUrl = opt.verifyUrl || `${opt.baseUrl}/v/${cert.sign(request)}`; // opt.verifyUrl: gallery examples only
   const make = hd => {
