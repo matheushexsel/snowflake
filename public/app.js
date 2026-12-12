@@ -15,15 +15,22 @@ document.querySelectorAll('[data-lang]').forEach(a => a.addEventListener('click'
 
 // The checkout page sends the buyer back here with the payment id; the page then asks our
 // server for the print file. The server confirms the payment itself before it renders anything.
-const back = new URLSearchParams(location.search), payId = back.get('payment_id');
-if (payId) {
+const back = new URLSearchParams(location.search);
+const goDownload = q => {
+  track('purchase_completed');
+  const p = document.createElement('p'); p.className = 'note'; p.textContent = T.paid;
+  if ($('out')) $('out').replaceChildren(p);
+  location.href = '/download?' + q;
+};
+if (back.get('payment_id')) {          // Dodo Payments
   history.replaceState(null, '', location.pathname);
-  if (back.get('status') === 'succeeded') {
-    track('purchase_completed');
-    const p = document.createElement('p'); p.className = 'note'; p.textContent = T.paid;
-    if ($('out')) $('out').replaceChildren(p);
-    location.href = '/download?pay=' + encodeURIComponent(payId);
-  } else if ($('err')) $('err').textContent = T.err_checkout;
+  if (back.get('status') === 'succeeded') goDownload('pay=' + encodeURIComponent(back.get('payment_id')));
+  else if ($('err')) $('err').textContent = T.err_checkout;
+} else if (back.get('paid') === 'paypal' && back.get('token')) {   // PayPal: the order token waited in this browser
+  history.replaceState(null, '', location.pathname);
+  let saved = ''; try { saved = localStorage.getItem('order') || ''; } catch (e) {}
+  if (saved) goDownload('pp=' + encodeURIComponent(back.get('token')) + '&o=' + encodeURIComponent(saved));
+  else if ($('err')) $('err').textContent = T.err_checkout;
 }
 fetch('/api/config').then(r => r.json()).then(c => {
   demo = c.demo; checkout = c.checkout;
@@ -81,6 +88,7 @@ $('f').addEventListener('submit', async e => {
       if (!checkout) { alert(T.err_checkout); return; }
       track('checkout_opened', { type: j.info.type });
       buy.disabled = true;
+      try { localStorage.setItem('order', j.order); } catch (e) {}
       fetch('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ order: j.order, back: location.pathname }) })
         .then(r => r.json()).then(c => { if (!c.url) throw new Error(); location.href = c.url; })
         .catch(() => { buy.disabled = false; alert(T.err_checkout); });

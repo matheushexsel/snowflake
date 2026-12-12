@@ -18,7 +18,13 @@ const DODO_KEY = process.env.DODO_API_KEY || process.env.DODO_PAYMENTS_API_KEY |
 const DODO_ENV = process.env.DODO_ENV === 'test' ? 'test' : 'live';
 const DODO_API = (process.env.DODO_API_BASE || `https://${DODO_ENV}.dodopayments.com`).replace(/\/$/, '');
 const PRODUCTION = process.env.VERCEL_ENV === 'production' || process.env.NODE_ENV === 'production';
-const DEMO = !DODO_KEY && !PRODUCTION;
+// PayPal (REST app credentials). When set, PayPal is the checkout instead of Dodo Payments.
+const PROVIDER = require('./src/provider');
+const PAYPAL_ID = process.env.PAYPAL_CLIENT_ID || '', PAYPAL_SECRET = process.env.PAYPAL_CLIENT_SECRET || '';
+const PAYPAL_ENV = process.env.PAYPAL_ENV === 'live' ? 'live' : 'sandbox';
+const PAYPAL_API = (process.env.PAYPAL_API_BASE || (PAYPAL_ENV === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com')).replace(/\/$/, '');
+const CHECKOUT = PROVIDER === 'paypal' ? !!(PAYPAL_ID && PAYPAL_SECRET) : !!DODO_KEY;
+const DEMO = !CHECKOUT && !PRODUCTION;
 // Serverless instances are short-lived and share nothing, so nothing is held between
 // requests there: the print file is grown again after payment.
 const SERVERLESS = !!process.env.VERCEL;
@@ -104,27 +110,56 @@ const country = req => String(req.headers['x-vercel-ip-country'] || '').slice(0,
 const dodo = (path, init = {}) => fetch(DODO_API + path, { ...init, headers: { Authorization: `Bearer ${DODO_KEY}`, 'content-type': 'application/json' } });
 
 app.get('/api/config', (req, res) => {
-  const p = priceFor(country(req));
-  res.set('Cache-Control', 'private, no-store').json({ price: { amount: p.amount, currency: p.currency }, demo: DEMO, checkout: !!DODO_KEY });
+  const p = priceFor(country(req), PROVIDER);
+  res.set('Cache-Control', 'private, no-store').json({ price: { amount: p.amount, currency: p.currency }, demo: DEMO, checkout: CHECKOUT, provider: PROVIDER });
 });
 
-// Opens a Dodo Payments checkout for one certificate. The signed order token rides in the
-// payment's metadata, so after payment we know which crystal was bought without storing anything.
+// PayPal API calls carry a short-lived access token, fetched with the app's credentials.
+let ppToken = null;
+async function paypal(path, init = {}) {
+  if (!ppToken || ppToken.until < Date.now()) {
+    const r = await fetch(PAYPAL_API + '/v1/oauth2/token', { method: 'POST', body: 'grant_type=client_credentials',
+      headers: { Authorization: 'Basic ' + Buffer.from(PAYPAL_ID + ':' + PAYPAL_SECRET).toString('base64'), 'content-type': 'application/x-www-form-urlencoded' } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.access_token) { console.error('paypal auth failed', r.status, j.error || ''); throw new Error('Checkout could not be opened.'); }
+    ppToken = { value: j.access_token, until: Date.now() + ((j.expires_in || 300) - 60) * 1000 };
+  }
+  return fetch(PAYPAL_API + path, { ...init, headers: { Authorization: 'Bearer ' + ppToken.value, 'content-type': 'application/json', ...(init.headers || {}) } });
+}
+// PayPal's custom_id holds 127 characters, too few for the order token, so it carries the token's hash.
+const orderHash = order => require('crypto').createHash('sha256').update(order).digest('hex');
+
+// Opens a checkout for one certificate. The payment is tied to the signed order token (in the
+// payment's metadata at Dodo, as a hash at PayPal), so nothing has to be stored on our side.
 app.post('/api/checkout', express.json({ limit: '4kb' }), async (req, res) => {
   try {
-    if (!DODO_KEY) throw new Error('Checkout is not configured.');
+    if (!CHECKOUT) throw new Error('Checkout is not configured.');
     const order = String((req.body || {}).order || '');
     if (!cert.verify(order, 'order')) throw new Error('Invalid order.');
     const back = /^\/[a-z\-\/]{0,40}$/.test((req.body || {}).back || '') ? req.body.back : '/create';
-    const p = priceFor(country(req));
-    const r = await dodo('/checkouts', { method: 'POST', body: JSON.stringify({
-      product_cart: [{ product_id: p.productId, quantity: 1 }],
-      metadata: { order },
-      return_url: BASE_URL + back, cancel_url: BASE_URL + back,
-    }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.checkout_url) { console.error('checkout failed', r.status, j.code || ''); throw new Error('Checkout could not be opened.'); }
-    res.json({ url: j.checkout_url });
+    const p = priceFor(country(req), PROVIDER);
+    let r, url;
+    if (PROVIDER === 'paypal') {
+      r = await paypal('/v2/checkout/orders', { method: 'POST', body: JSON.stringify({
+        intent: 'CAPTURE',
+        purchase_units: [{ custom_id: orderHash(order), description: SITE + ' snowflake certificate', amount: { currency_code: p.currency, value: p.value } }],
+        payment_source: { paypal: { experience_context: { brand_name: SITE, shipping_preference: 'NO_SHIPPING', user_action: 'PAY_NOW', return_url: BASE_URL + back + '?paid=paypal', cancel_url: BASE_URL + back } } },
+      }) });
+      const j = await r.json().catch(() => ({}));
+      url = ((j.links || []).find(l => l.rel === 'payer-action' || l.rel === 'approve') || {}).href;
+      if (!r.ok || !url) console.error('checkout failed', r.status, j.name || '', ((j.details || [])[0] || {}).issue || '');
+    } else {
+      r = await dodo('/checkouts', { method: 'POST', body: JSON.stringify({
+        product_cart: [{ product_id: p.productId, quantity: 1 }],
+        metadata: { order },
+        return_url: BASE_URL + back, cancel_url: BASE_URL + back,
+      }) });
+      const j = await r.json().catch(() => ({}));
+      url = j.checkout_url;
+      if (!r.ok || !url) console.error('checkout failed', r.status, j.code || '');
+    }
+    if (!r.ok || !url) throw new Error('Checkout could not be opened.');
+    res.json({ url });
   } catch (err) { res.status(400).json({ error: err.message }); }
 });
 
@@ -169,6 +204,23 @@ app.post('/api/preview', (req, res) => {
   job.result.then(j => j, e => ({ error: e.message, code: e.code })).then(j => { if (open) { clearInterval(beat); res.end(JSON.stringify(j)); } });
 });
 
+// Confirms with PayPal that the buyer approved this order, takes the payment if it has not
+// been taken yet, and checks that it was opened for this exact order token.
+async function paidPaypal(id, order) {
+  if (!/^[A-Z0-9]{10,30}$/.test(id)) throw new Error('Invalid payment reference.');
+  let r = await paypal('/v2/checkout/orders/' + id), o = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error('Payment could not be confirmed.');
+  if (((o.purchase_units || [])[0] || {}).custom_id !== orderHash(order)) throw new Error('This payment was for a different order.');
+  if (o.status === 'APPROVED') {
+    r = await paypal('/v2/checkout/orders/' + id + '/capture', { method: 'POST', headers: { 'PayPal-Request-Id': 'cap-' + id } });
+    o = await r.json().catch(() => ({}));
+    if (!r.ok) { console.error('capture failed', r.status, o.name || '', ((o.details || [])[0] || {}).issue || ''); throw new Error('Payment not completed.'); }
+  }
+  const cap = ((((o.purchase_units || [])[0] || {}).payments || {}).captures || [])[0] || {};
+  if (o.status !== 'COMPLETED' || cap.status !== 'COMPLETED') throw new Error(cap.status === 'PENDING' ? 'Payment is still pending at PayPal. Try again in a few minutes.' : 'Payment not completed.');
+  return order;
+}
+
 // Confirms with Dodo Payments that a payment succeeded, and returns the order it paid for.
 // The order token was put in the payment's metadata when the checkout was opened.
 async function paidOrder(pay) {
@@ -192,9 +244,10 @@ async function paidOrder(pay) {
 app.get('/download', async (req, res) => {
   try {
     let order;
-    if (req.query.pay && DODO_KEY) order = await paidOrder(String(req.query.pay));
+    if (req.query.pp && PROVIDER === 'paypal' && CHECKOUT) order = await paidPaypal(String(req.query.pp), String(req.query.o || ''));
+    else if (req.query.pay && PROVIDER === 'dodo' && CHECKOUT) order = await paidOrder(String(req.query.pay));
     else if (req.query.demo && DEMO) order = String(req.query.demo);
-    else throw new Error(DODO_KEY ? 'Missing payment reference.' : 'Checkout is not configured.');
+    else throw new Error(CHECKOUT ? 'Missing payment reference.' : 'Checkout is not configured.');
     const request = cert.verify(order, 'order');
     if (!request) throw new Error('Invalid order.');
     // Issue the crystal. The registry refuses a shape that already belongs to another
@@ -234,5 +287,5 @@ app.get('/v/:token/flake.png', async (req, res) => {
 });
 
 if (require.main === module)
-  app.listen(PORT, () => console.log(`Birth Snowflake on ${BASE_URL}  (${DODO_KEY ? 'Dodo Payments ' + DODO_ENV : DEMO ? 'DEMO checkout: no payment taken' : 'checkout NOT configured'}; registry: ${registry.backend})`));
+  app.listen(PORT, () => console.log(`Birth Snowflake on ${BASE_URL}  (${CHECKOUT ? (PROVIDER === 'paypal' ? 'PayPal ' + PAYPAL_ENV : 'Dodo Payments ' + DODO_ENV) : DEMO ? 'DEMO checkout: no payment taken' : 'checkout NOT configured'}; registry: ${registry.backend})`));
 module.exports = app;
