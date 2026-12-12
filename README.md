@@ -4,7 +4,7 @@ Turns a name, date, time and place of birth into a one-of-one snow crystal, grow
 real weather record, on a print-ready certificate with a verifiable QR code.
 
     npm install
-    npm start            # http://localhost:3000  (demo checkout until Paddle is configured)
+    npm start            # http://localhost:3000  (demo checkout until Dodo Payments is configured)
     node scripts/sample.js "Sao Paulo" 1995-12-25 x "Full Name" hd   # x = time unknown
 
 ## How it works
@@ -63,22 +63,22 @@ real weather record, on a print-ready certificate with a verifiable QR code.
 | `BASE_URL` | Public site URL, e.g. `https://yourdomain.com`: printed into every QR code. Set before selling. |
 | `CERT_SECRET` | Signing key (any long random string). **Back it up**: if lost, old certificates stop verifying. |
 | `SITE_NAME` | Text printed under the QR code. Defaults to the host of `BASE_URL`. |
-| `PADDLE_API_KEY` | Paddle server API key. Without it the site is in demo mode (free downloads) locally, and refuses downloads in production. |
-| `PADDLE_CLIENT_TOKEN` | Paddle client-side token (used by Paddle.js in the browser). |
-| `PADDLE_PRICE_ID` | The `pri_…` id of the $19 price in your Paddle catalog. |
-| `PADDLE_ENV` | `sandbox` (default) or `live`. |
-| `PRICE_CENTS` | Price shown on the button. Default `1900`. Keep it equal to the Paddle price. |
+| `DODO_API_KEY` | Dodo Payments API key. Without it the site is in demo mode (free downloads) locally, and refuses downloads in production. |
+| `DODO_ENV` | `live` (default) or `test`: which Dodo Payments mode the key belongs to. |
 | `BLOB_READ_WRITE_TOKEN` | Set automatically when a Vercel Blob store is connected; the registry then lives there. |
 | `BLOB_ACCESS` | `private` (default) or `public`: must match how the Blob store was created. |
 | `REGISTRY_FILE` | Registry file when no Blob store is connected. Default `data/issued.txt`. |
 
-## Payments (Paddle Billing)
+## Payments (Dodo Payments)
 
-The buy button opens Paddle's overlay checkout for `PADDLE_PRICE_ID`, carrying the signed
-order in the transaction's `custom_data`. When Paddle reports `checkout.completed`, the page
-requests `/download?txn=<transaction id>`; the server asks Paddle's API whether that
-transaction is paid, for the right price, and which order it carries, and only then grows
-and streams the print file. No webhook is needed.
+Prices are local: `src/prices.js` maps the visitor's country (Vercel's `x-vercel-ip-country`
+header) to one of the one-time products in the Dodo Payments catalog (USD 19 by default,
+BRL 49 in Brazil, and so on; tax is included in the price). The buy button asks
+`/api/checkout` for a Dodo checkout session that carries the signed order in the payment's
+`metadata`, and sends the buyer to Dodo's checkout page. Dodo returns the buyer to the site
+with `payment_id` and `status`; the page then requests `/download?pay=<payment id>`, and the
+server asks Dodo's API whether that payment succeeded and which order it carries, and only
+then grows and streams the print file. No webhook is needed.
 
 ## Deploying on Vercel
 
@@ -88,10 +88,9 @@ and streams the print file. No webhook is needed.
 1. Import the GitHub repo in Vercel (framework preset: Other; no build command).
 2. Storage: create a **Blob** store and connect it to the project (this is the registry).
 3. Add the environment variables above (Production): `BASE_URL`, `CERT_SECRET`, `SITE_NAME`,
-   the four `PADDLE_*` values.
-4. Add the domain under Settings: Domains, and in Paddle add it as an approved checkout
-   domain and set the default payment link to the site's home page.
-5. Deploy, then buy one certificate in Paddle sandbox mode before switching `PADDLE_ENV` to `live`.
+   `DODO_API_KEY`.
+4. Add the domain under Settings: Domains.
+5. Deploy, then buy one certificate once Dodo Payments has enabled live payments on the account.
 
 On Vercel nothing is kept between requests: the preview grows the crystal once, and after
 payment the print file is grown again (one to three minutes) and streamed to the buyer.
@@ -101,8 +100,8 @@ about 0.35 GB and 120 s on the development machine.
 
 ## Before launch
 
-- Not yet run on Vercel or against a real Paddle account: the payment checks were tested
-  against a stand-in Paddle API, and the Paddle.js overlay has not been opened in a browser.
+- The Dodo Payments checks were tested against a stand-in API only: a real checkout has not
+  been opened, because live payments were not yet enabled on the account.
 - Slow crystals take up to ~2.5 min on a fast core; on Vercel's 1 vCPU they may approach the
   300 s Hobby limit. Lower `maxSteps` in `src/sim.js` or use Pro if renders time out.
 - Open-Meteo's free tier is non-commercial; a paid API plan is needed to sell.

@@ -1,11 +1,11 @@
 // Anonymous step counters for the host's analytics (no names, dates or places are sent).
 const track = (name, data) => { try { window.va && window.va('event', { name, data }); } catch (e) {} };
-// Home page behaviour: city search, free preview, Paddle checkout. Text comes from window.T (the page's language).
+// Home page behaviour: city search, free preview, checkout. Text comes from window.T (the page's language).
 const $ = id => document.getElementById(id), T = window.T;
 const tr = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]);
 if ($('f')) for (let h = 0; h < 24; h++) { const p = String(h).padStart(2, '0'); $('hour').add(new Option(p + ':00 - ' + p + ':59', h)); }
 if ($('f')) $('date').max = new Date(Date.now() - 8 * 864e5).toISOString().slice(0, 10);
-let place = null, timer, priceLabel = '$19', demo = true, paddle = null;
+let place = null, timer, priceLabel = '$19', demo = true, checkout = false;
 const showPrice = () => document.querySelectorAll('.price').forEach(el => { el.textContent = priceLabel; });
 
 // remember a language picked in the footer, so the home address keeps it
@@ -13,27 +13,23 @@ document.querySelectorAll('[data-lang]').forEach(a => a.addEventListener('click'
   document.cookie = 'lang=' + a.dataset.lang + ';path=/;max-age=31536000;samesite=lax';
 }));
 
-// After payment Paddle tells the page, and the page asks our server for the print file.
-// The server confirms the payment with Paddle itself before it renders anything.
-function paid(txn) {
-  try { Paddle.Checkout.close(); } catch {}
-  const p = document.createElement('p'); p.className = 'note'; p.textContent = T.paid; if ($('out')) $('out').append(p);
-  location.href = '/download?txn=' + encodeURIComponent(txn);
+// The checkout page sends the buyer back here with the payment id; the page then asks our
+// server for the print file. The server confirms the payment itself before it renders anything.
+const back = new URLSearchParams(location.search), payId = back.get('payment_id');
+if (payId) {
+  history.replaceState(null, '', location.pathname);
+  if (back.get('status') === 'succeeded') {
+    track('purchase_completed');
+    const p = document.createElement('p'); p.className = 'note'; p.textContent = T.paid;
+    if ($('out')) $('out').replaceChildren(p);
+    location.href = '/download?pay=' + encodeURIComponent(payId);
+  } else if ($('err')) $('err').textContent = T.err_checkout;
 }
 fetch('/api/config').then(r => r.json()).then(c => {
-  priceLabel = '$' + c.price; demo = c.demo; paddle = c.paddle; showPrice();
-  if (!paddle) return;
-  const sc = document.createElement('script'); sc.src = 'https://cdn.paddle.com/paddle/v2/paddle.js';
-  sc.onload = () => {
-    if (paddle.env === 'sandbox') Paddle.Environment.set('sandbox');
-    Paddle.Initialize({ token: paddle.token, eventCallback: ev => { if (ev.name === 'checkout.completed' && ev.data && ev.data.transaction_id) { track('purchase_completed'); paid(ev.data.transaction_id); } } });
-    // show the buyer's local price (Paddle picks country and currency)
-    Paddle.PricePreview({ items: [{ priceId: paddle.priceId, quantity: 1 }] }).then(r => {
-      const t = r.data.details.lineItems[0].formattedTotals.total;
-      if (t) { priceLabel = t; showPrice(); }
-    }).catch(() => {});
-  };
-  document.head.append(sc);
+  demo = c.demo; checkout = c.checkout;
+  try { priceLabel = new Intl.NumberFormat(document.documentElement.lang || 'en', { style: 'currency', currency: c.price.currency, maximumFractionDigits: c.price.amount % 1 ? 2 : 0 }).format(c.price.amount); }
+  catch (e) { priceLabel = c.price.currency + ' ' + c.price.amount; }
+  showPrice();
 }).catch(() => {});
 
 if ($('f')) {
@@ -82,9 +78,12 @@ $('f').addEventListener('submit', async e => {
     const buy = el('button', T.buy + ': ', 'btn'); buy.id = 'buy'; buy.style.maxWidth = '420px'; buy.append(el('span', priceLabel, 'price'));
     buy.onclick = () => {
       if (demo) { location.href = '/download?demo=' + encodeURIComponent(j.order); return; }
-      if (!paddle || !window.Paddle) { alert(T.err_checkout); return; }
+      if (!checkout) { alert(T.err_checkout); return; }
       track('checkout_opened', { type: j.info.type });
-      Paddle.Checkout.open({ items: [{ priceId: paddle.priceId, quantity: 1 }], customData: { order: j.order } });
+      buy.disabled = true;
+      fetch('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ order: j.order, back: location.pathname }) })
+        .then(r => r.json()).then(c => { if (!c.url) throw new Error(); location.href = c.url; })
+        .catch(() => { buy.disabled = false; alert(T.err_checkout); });
     };
     const fin = el('a', T.buy_final, 'note'); fin.href = T.refunds_url; fin.style.display = 'block';
     track('preview_created', { type: j.info.type });
