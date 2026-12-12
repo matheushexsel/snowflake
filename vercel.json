@@ -1,6 +1,6 @@
 {
   "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }],
   "functions": {
-    "api/index.js": { "maxDuration": 300, "includeFiles": "{src,native,fonts}/**" }
+    "api/index.js": { "maxDuration": 800, "includeFiles": "{src,native,fonts}/**" }
   }
 }
