@@ -10,7 +10,7 @@ const path = require('path');
 function secret() {
   if (process.env.CERT_SECRET) return process.env.CERT_SECRET;
   // Development fallback: a local key file. In production set CERT_SECRET and
-  // back it up — if it is lost, existing certificates stop verifying.
+  // back it up: if it is lost, existing certificates stop verifying.
   const f = path.join(__dirname, '..', '.cert-secret');
   if (!fs.existsSync(f)) fs.writeFileSync(f, crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
   return fs.readFileSync(f, 'utf8').trim();

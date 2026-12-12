@@ -1,17 +1,18 @@
-// Birth Snowflake — web server. Stateless: no database, no logs of personal data.
+// Birth Snowflake: web server. Stateless: no database, no logs of personal data.
 const express = require('express');
 const path = require('path');
 const { Worker } = require('worker_threads');
 const { searchPlaces } = require('./src/weather');
-const { prettyDate } = require('./src/poster');
 const cert = require('./src/cert');
 const registry = require('./src/registry');
+const { LANGS, detect } = require('./src/i18n');
+const pages = require('./src/page');
 
 const PORT = process.env.PORT || 3000;
 const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 const SITE = process.env.SITE_NAME || new URL(BASE_URL).host;
 // Paddle Billing (merchant of record). Without an API key the site runs in demo mode
-// (free downloads) — except in production, where it refuses to hand out files.
+// (free downloads): except in production, where it refuses to hand out files.
 const PADDLE_KEY = process.env.PADDLE_API_KEY || '';
 const PADDLE_ENV = process.env.PADDLE_ENV === 'live' ? 'live' : 'sandbox';
 const PADDLE_API = process.env.PADDLE_API_BASE || (PADDLE_ENV === 'live' ? 'https://api.paddle.com' : 'https://sandbox-api.paddle.com');
@@ -55,17 +56,40 @@ function parseRequest(b) {
   const hour = b.hour === '' || b.hour == null ? null : Number(b.hour);
   const label = String(b.label || '').trim();
   const lat = Number(b.lat), lon = Number(b.lon);
-  if (!name || name.length > 40) throw new Error('Please enter a name (up to 40 characters).');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date))) throw new Error('Please enter a valid date of birth.');
-  if (date < '1940-01-01') throw new Error('Weather records begin in 1940, so we can only make snowflakes for births from 1940 onward.');
-  if (hour !== null && !(Number.isInteger(hour) && hour >= 0 && hour <= 23)) throw new Error('Invalid time of birth.');
-  if (!label || label.length > 80 || !isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new Error('Please choose a place of birth from the list.');
+  const bad = (code, msg) => { throw Object.assign(new Error(msg), { code }); };
+  if (!name || name.length > 40) bad('name', 'Please enter a name (up to 40 characters).');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date))) bad('date', 'Please enter a valid date of birth.');
+  if (date < '1940-01-01') bad('1940', 'Weather records begin in 1940, so we can only make snowflakes for births from 1940 onward.');
+  if (hour !== null && !(Number.isInteger(hour) && hour >= 0 && hour <= 23)) bad('time', 'Invalid time of birth.');
+  if (!label || label.length > 80 || !isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) bad('place', 'Please choose a place of birth from the list.');
   return { name, date, hour, label, lat, lon };
 }
 
 const app = express();
 app.use(express.json({ limit: '10kb' }));
 app.use(express.static(path.join(__dirname, 'public'))); // on Vercel the CDN serves /public itself
+
+// --- site pages: a few short pages, each with one address per language ---
+// "/" answers in the visitor's language: English is served there, any other language is
+// sent to its own address ("/pt", "/es", ...) so search engines can index each one.
+app.get('/', (req, res) => {
+  const lang = detect(req);
+  res.set({ 'Cache-Control': 'private, no-cache', Vary: 'Accept-Language, Cookie' });
+  if (lang !== 'en') return res.redirect(302, '/' + lang);
+  res.type('html').send(pages.page('en', BASE_URL, ''));
+});
+for (const lang of LANGS) for (const name of pages.PAGES) {
+  if (lang === 'en' && !name) continue;
+  app.get(pages.pathFor(lang, name), (_q, res) => res.set('Cache-Control', 'public, max-age=0, s-maxage=3600').type('html').send(pages.page(lang, BASE_URL, name)));
+}
+app.get('/robots.txt', (_q, res) => res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /download\nDisallow: /v/\nSitemap: ${BASE_URL}/sitemap.xml\n`));
+app.get('/sitemap.xml', (_q, res) => {
+  const loc = (l, n) => BASE_URL + pages.pathFor(l, n);
+  const entry = n => LANGS.map(l => `<url><loc>${loc(l, n)}</loc>` + LANGS.map(a => `<xhtml:link rel="alternate" hreflang="${a}" href="${loc(a, n)}"/>`).join('') +
+    `<xhtml:link rel="alternate" hreflang="x-default" href="${loc('en', n)}"/></url>`).join('');
+  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">` +
+    pages.PAGES.map(entry).join('') + '</urlset>\n');
+});
 
 app.get('/api/config', (_q, res) => res.json({ price: PRICE_CENTS / 100, demo: DEMO, paddle: PADDLE_KEY ? { token: PADDLE_TOKEN, priceId: PADDLE_PRICE, env: PADDLE_ENV } : null }));
 
@@ -82,7 +106,7 @@ app.post('/api/preview', async (req, res) => {
     const { png, preview, info } = await run({ kind: 'poster', request, opt: { hd: !SERVERLESS, preview: true, baseUrl: BASE_URL, site: SITE } });
     if (png) cachePut(order, { png, info }); // the print file, ready if they buy
     res.json({ image: 'data:image/png;base64,' + preview.toString('base64'), info, order });
-  } catch (e) { res.status(400).json({ error: e.message }); }
+  } catch (e) { res.status(400).json({ error: e.message, code: e.code }); }
 });
 
 // Confirms with Paddle that a transaction is paid, and returns the order it paid for.
@@ -123,27 +147,18 @@ app.get('/download', async (req, res) => {
       if (attempt >= 3) throw new Error('Could not issue a unique crystal. Please contact support.');
       request.serial = cert.newSerial();
     }
-    // The print file is 6–20 MB, so it is streamed in pieces (hosts cap un-streamed responses).
+    // The print file is 6 to 20 MB, so it is streamed in pieces (hosts cap un-streamed responses).
     res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Disposition': `attachment; filename="snowflake-${cert.certId(request)}.png"`, 'Cache-Control': 'no-store' });
     for (let o = 0; o < png.length; o += 262144) if (!res.write(png.subarray(o, o + 262144))) await new Promise(ok => res.once('drain', ok));
     res.end();
   } catch (e) { if (res.headersSent) res.destroy(); else res.status(400).send(e.message); }
 });
 
-// --- verification (what the QR code opens) ---
-const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const page = (title, body) => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><link rel="stylesheet" href="/style.css"><main class="verify">${body}</main></html>`;
-
+// --- verification (what the QR code opens), in the visitor's language ---
 app.get('/v/:token', (req, res) => {
-  const r = cert.verify(req.params.token);
-  if (!r) return res.status(404).send(page('Not verified', `<h1 class="bad">✕ Not a genuine certificate</h1><p>This code was not issued by us, or it has been altered.</p>`));
-  res.send(page('Verified snowflake', `
-    <p class="ok">✓ Genuine certificate</p>
-    <h1>${esc(r.name)}</h1>
-    <p>${esc(prettyDate(r.date, r.hour))} · ${esc(r.label)}</p>
-    <img src="/v/${esc(req.params.token)}/flake.png" alt="The snowflake, re-grown live from the weather record" width="520" height="520">
-    <p class="id">${cert.certId(r)}</p>
-    <p class="muted">This crystal is being re-grown right now (it takes a minute or two to appear) from the archived weather above ${(+r.lat).toFixed(2)}°, ${(+r.lon).toFixed(2)}° on that date. It should match the print exactly. The details above are read from the signed code itself — we keep no record of them.</p>`));
+  const r = cert.verify(req.params.token), lang = detect(req);
+  res.set({ 'Cache-Control': 'private, no-cache', Vary: 'Accept-Language, Cookie' });
+  res.status(r ? 200 : 404).type('html').send(pages.verify(lang, BASE_URL, r, req.params.token, r && cert.certId(r)));
 });
 
 app.get('/v/:token/flake.png', async (req, res) => {
@@ -160,5 +175,5 @@ app.get('/v/:token/flake.png', async (req, res) => {
 });
 
 if (require.main === module)
-  app.listen(PORT, () => console.log(`Birth Snowflake on ${BASE_URL}  (${PADDLE_KEY ? 'Paddle ' + PADDLE_ENV : DEMO ? 'DEMO checkout — no payment taken' : 'checkout NOT configured'}; registry: ${registry.backend})`));
+  app.listen(PORT, () => console.log(`Birth Snowflake on ${BASE_URL}  (${PADDLE_KEY ? 'Paddle ' + PADDLE_ENV : DEMO ? 'DEMO checkout: no payment taken' : 'checkout NOT configured'}; registry: ${registry.backend})`));
 module.exports = app;

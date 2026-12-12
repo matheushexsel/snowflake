@@ -1,7 +1,7 @@
 // Columnar snow crystals: columns, needles, capped columns and bullet rosettes.
 // These grow along the crystal's c-axis and are three-dimensional, so they are not
-// produced by the flat growth model. They are built as ice-thickness fields — a
-// hexagonal prism seen from the side — with proportions set by the weather and
+// produced by the flat growth model. They are built as ice-thickness fields: a
+// hexagonal prism seen from the side: with proportions set by the weather and
 // irregularities set by the crystal's own seeded path, then lit by the same renderer.
 
 const SQ3 = Math.sqrt(3) / 2;
@@ -296,7 +296,7 @@ function triangulate(sim, ratio, rand) {
       const d = Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
       if (d > radius) radius = d;
     }
-  // Plates carry fine surface markings — growth rings, ribs, ridges — that the model deposits as
+  // Plates carry fine surface markings: growth rings, ribs, ridges: that the model deposits as
   // small differences in ice mass. Bring them out as crisp relief.
   const { hexBlur } = require('./render');
   const soft = hexBlur(mass, W, 5), detail = new Float32Array(N);

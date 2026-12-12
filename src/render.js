@@ -2,7 +2,7 @@
 //
 // The look imitates dark-field snowflake photomicrography: the crystal is a
 // thin, clear slab of ice, so flat faces stay almost invisible while every
-// sloped surface — rims, ribs, ridges, growth steps — catches the light.
+// sloped surface: rims, ribs, ridges, growth steps: catches the light.
 // We therefore build a thickness (height) field for the ice and shade it by
 // its slope, with two coloured lights for specular glints.
 
