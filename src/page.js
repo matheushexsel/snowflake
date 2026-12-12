@@ -163,6 +163,7 @@ ${ld.map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/<
   const nav = [['how-it-works', 'nav_how'], ['examples', 'nav_examples'], ['gift', 'nav_gift'], ['faq', 'nav_faq']]
     .map(([p, k]) => `<a href="${href(p)}"${p === name ? ' aria-current="page"' : ''}>${e(k)}</a>`).join('');
   const client = {}; for (const k of CLIENT_KEYS) client[k] = t[k];
+  if (require('./provider') === 'paypal') client.buy_note = client.buy_note.replace(/(pela|con|par|über|by) Dodo Payments/, (_, w) => (w === 'pela' ? 'pelo' : w) + ' PayPal');
   client.buy_final = LEGAL[lang].buy_final; client.refunds_url = href('refunds');
   const html = `${head(t, lang, base, title, P.desc, seo)}
 <body>

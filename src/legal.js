@@ -206,4 +206,44 @@ const it = {
   ] },
 };
 
-module.exports = { LEGAL: { en, pt, es, fr, de, it }, LEGAL_PAGES: ['terms', 'privacy', 'refunds'] };
+const LEGAL = { en, pt, es, fr, de, it };
+
+// With PayPal we are the seller ourselves (no reseller in between), so three paragraphs differ.
+const PAYPAL = {
+ "en": [
+  "We sell the certificate ourselves and take payment through PayPal. PayPal processes the payment under its own terms; you can pay with a PayPal account or, where PayPal offers it, with a card. We never see or store your card details.",
+  "Payments are processed by PayPal, which collects the buyer's name, email, country and payment details under its own privacy policy. We receive a confirmation of the payment, with the buyer's name and email, but no card numbers.",
+  "This policy does not remove any right that the consumer law of your country gives you and that cannot be waived. Refunds, when due, are sent through PayPal to the original payment method."
+ ],
+ "pt": [
+  "Nós mesmos vendemos o certificado e recebemos o pagamento pelo PayPal. O PayPal processa o pagamento segundo os termos dele; você pode pagar com uma conta PayPal ou, onde o PayPal oferecer, com cartão. Nós nunca vemos nem guardamos os dados do seu cartão.",
+  "Os pagamentos são processados pelo PayPal, que coleta o nome, o e-mail, o país e os dados de pagamento do comprador segundo a política de privacidade dele. Nós recebemos a confirmação do pagamento, com o nome e o e-mail do comprador, mas não os números do cartão.",
+  "Esta política não retira nenhum direito que a lei de defesa do consumidor do seu país garante e que não pode ser renunciado. Os reembolsos, quando devidos, são enviados pelo PayPal para a forma de pagamento original."
+ ],
+ "es": [
+  "Vendemos el certificado nosotros mismos y cobramos a través de PayPal. PayPal procesa el pago según sus propios términos; puedes pagar con una cuenta PayPal o, donde PayPal lo ofrezca, con tarjeta. Nunca vemos ni guardamos los datos de tu tarjeta.",
+  "Los pagos los procesa PayPal, que recoge el nombre, el correo, el país y los datos de pago del comprador según su propia política de privacidad. Nosotros recibimos la confirmación del pago, con el nombre y el correo del comprador, pero no los números de la tarjeta.",
+  "Esta política no elimina ningún derecho que la ley de consumo de tu país te reconozca y al que no se pueda renunciar. Los reembolsos, cuando correspondan, se envían a través de PayPal al medio de pago original."
+ ],
+ "fr": [
+  "Nous vendons le certificat nous-mêmes et encaissons le paiement via PayPal. PayPal traite le paiement selon ses propres conditions ; vous pouvez payer avec un compte PayPal ou, là où PayPal le propose, par carte. Nous ne voyons ni ne conservons jamais les données de votre carte.",
+  "Les paiements sont traités par PayPal, qui collecte le nom, l'e-mail, le pays et les données de paiement de l'acheteur selon sa propre politique de confidentialité. Nous recevons la confirmation du paiement, avec le nom et l'e-mail de l'acheteur, mais pas les numéros de carte.",
+  "Cette politique ne supprime aucun droit que la loi de protection des consommateurs de votre pays vous accorde et auquel on ne peut renoncer. Les remboursements, lorsqu'ils sont dus, sont envoyés via PayPal vers le moyen de paiement d'origine."
+ ],
+ "de": [
+  "Wir verkaufen das Zertifikat selbst und nehmen die Zahlung über PayPal entgegen. PayPal wickelt die Zahlung nach seinen eigenen Bedingungen ab; du kannst mit einem PayPal-Konto oder, wo PayPal es anbietet, mit Karte zahlen. Wir sehen und speichern deine Kartendaten nie.",
+  "Zahlungen werden von PayPal abgewickelt. PayPal erhebt Name, E-Mail, Land und Zahlungsdaten des Käufers nach seiner eigenen Datenschutzerklärung. Wir erhalten die Zahlungsbestätigung mit Name und E-Mail des Käufers, aber keine Kartennummern.",
+  "Diese Richtlinie nimmt dir kein Recht, das dir das Verbraucherrecht deines Landes gibt und auf das nicht verzichtet werden kann. Fällige Erstattungen werden über PayPal auf die ursprüngliche Zahlungsart zurückgezahlt."
+ ],
+ "it": [
+  "Vendiamo noi stessi il certificato e riceviamo il pagamento tramite PayPal. PayPal elabora il pagamento secondo le proprie condizioni; puoi pagare con un conto PayPal o, dove PayPal lo offre, con carta. Non vediamo né conserviamo mai i dati della tua carta.",
+  "I pagamenti sono elaborati da PayPal, che raccoglie nome, e-mail, paese e dati di pagamento dell'acquirente secondo la propria informativa sulla privacy. Noi riceviamo la conferma del pagamento, con nome ed e-mail dell'acquirente, ma non i numeri della carta.",
+  "Questa politica non elimina alcun diritto che la normativa a tutela dei consumatori del tuo paese ti riconosce e al quale non si può rinunciare. I rimborsi, quando dovuti, sono inviati tramite PayPal al metodo di pagamento originale."
+ ]
+};
+if (require('./provider') === 'paypal') for (const [lang, L] of Object.entries(LEGAL)) {
+  L.terms.sections[2][1] = PAYPAL[lang][0]; L.privacy.sections[4][1] = PAYPAL[lang][1]; L.refunds.sections[4][1] = PAYPAL[lang][2];
+  for (const pg of ['terms', 'privacy', 'refunds']) for (const sec of L[pg].sections) sec[1] = sec[1].replace(/\b(pela|da|a|A|la|de la) Dodo Payments/g, (_, w) => ({ pela: 'pelo', da: 'do', a: 'o', A: 'O' }[w] || w) + ' PayPal').replace(/Dodo Payments/g, 'PayPal');
+}
+
+module.exports = { LEGAL, LEGAL_PAGES: ['terms', 'privacy', 'refunds'] };

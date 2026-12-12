@@ -65,6 +65,9 @@ real weather record, on a print-ready certificate with a verifiable QR code.
 | `SITE_NAME` | Text printed under the QR code. Defaults to the host of `BASE_URL`. |
 | `DODO_API_KEY` | Dodo Payments API key. Without it the site is in demo mode (free downloads) locally, and refuses downloads in production. |
 | `DODO_ENV` | `live` (default) or `test`: which Dodo Payments mode the key belongs to. |
+| `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` | PayPal REST app credentials. When both are set, PayPal is the checkout instead of Dodo Payments. |
+| `PAYPAL_ENV` | `sandbox` (default) or `live`: which PayPal environment the credentials belong to. |
+| `PAYMENTS` | Optional: `paypal` or `dodo` to force one checkout when both are configured. |
 | `BLOB_READ_WRITE_TOKEN` | Set automatically when a Vercel Blob store is connected; the registry then lives there. |
 | `BLOB_ACCESS` | `private` (default) or `public`: must match how the Blob store was created. |
 | `REGISTRY_FILE` | Registry file when no Blob store is connected. Default `data/issued.txt`. |
@@ -79,6 +82,16 @@ BRL 49 in Brazil, and so on; tax is included in the price). The buy button asks
 with `payment_id` and `status`; the page then requests `/download?pay=<payment id>`, and the
 server asks Dodo's API whether that payment succeeded and which order it carries, and only
 then grows and streams the print file. No webhook is needed.
+
+### PayPal
+
+With `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET` set, `/api/checkout` creates a PayPal order
+(Orders v2, intent CAPTURE) whose `custom_id` is the SHA-256 of the signed order token, and
+sends the buyer to PayPal. The token itself waits in the browser's localStorage. PayPal returns
+the buyer with its order id; `/download?pp=<id>&o=<token>` checks the hash, captures the
+payment if it is only approved, and renders the file once the capture is completed. With
+PayPal the site owner is the seller (no merchant of record), and the terms, privacy and refund
+pages say so. Countries whose currency PayPal does not settle pay the USD 19 price.
 
 ## Deploying on Vercel
 

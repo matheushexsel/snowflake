@@ -41,9 +41,14 @@ const MAP = {
 const BY_COUNTRY = {};
 for (const [tier, list] of Object.entries(MAP)) if (TIERS[tier]) for (const c of list.split(' ')) BY_COUNTRY[c] = tier;
 
+// PayPal settles only in these currencies; other countries pay the USD 19 price there.
+const PAYPAL_CUR = new Set('AUD BRL CAD CHF CZK DKK EUR GBP HKD HUF ILS JPY MXN NOK NZD PLN SEK SGD THB TWD USD'.split(' '));
+const NO_DECIMALS = new Set(['HUF', 'JPY', 'TWD', 'KRW']);
+
 /** The price for a visitor from this two-letter country code (USD 19 when unknown). */
-function priceFor(country) {
-  const t = TIERS[BY_COUNTRY[String(country || '').toUpperCase()] || 'USD19'];
-  return { productId: t.id, currency: t.currency, amount: t.amount };
+function priceFor(country, provider) {
+  let t = TIERS[BY_COUNTRY[String(country || '').toUpperCase()] || 'USD19'];
+  if (provider === 'paypal' && !PAYPAL_CUR.has(t.currency)) t = TIERS.USD19;
+  return { productId: t.id, currency: t.currency, amount: t.amount, value: NO_DECIMALS.has(t.currency) ? String(t.amount) : t.amount.toFixed(2) };
 }
 module.exports = { priceFor, TIERS };
