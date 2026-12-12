@@ -1,6 +1,7 @@
 // Composes the printable certificate. One standard layout for everyone:
 // a pitch-black panel with the crystal, then name / date / place bottom-left
 // and the verification QR code bottom-right with the website under it.
+require('./fonts'); // before sharp draws any text
 const sharp = require('sharp');
 const QRCode = require('qrcode');
 
@@ -43,7 +44,7 @@ async function composePoster(o) {
   // the crystal, with a faint optical bloom, centred in the black panel
   const fs = o.flake.size;
   const raw = { raw: { width: fs, height: fs, channels: 3 } };
-  const bloom = await sharp(o.flake.data, raw).blur(Math.max(1, fs / 260)).linear(0.38, 0).png({ compressionLevel: 1 }).toBuffer();
+  const bloom = await sharp(o.flake.data, raw).blur(Math.max(1, fs / 260)).linear(0.16, 0).png({ compressionLevel: 1 }).toBuffer();
   const flake = await sharp(o.flake.data, raw).composite([{ input: bloom, blend: 'screen' }]).png({ compressionLevel: 1 }).toBuffer();
   const layers = [{ input: flake, left: Math.round(px + (pw - fs) / 2), top: Math.round(py + (ph - fs) / 2) }];
 

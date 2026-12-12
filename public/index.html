@@ -43,8 +43,24 @@
 const $ = id => document.getElementById(id);
 for (let h = 0; h < 24; h++) $('hour').add(new Option(`${String(h).padStart(2,'0')}:00 – ${String(h).padStart(2,'0')}:59`, h));
 const d = new Date(Date.now() - 8 * 864e5); $('date').max = d.toISOString().slice(0, 10);
-let place = null, timer, price = 19, demo = true;
-fetch('/api/config').then(r => r.json()).then(c => { price = c.price; demo = c.demo; });
+let place = null, timer, price = 19, demo = true, paddle = null;
+// After payment Paddle tells the page, and the page asks our server for the print file.
+// The server confirms the payment with Paddle itself before it renders anything.
+function paid(txn) {
+  try { Paddle.Checkout.close(); } catch {}
+  $('out').insertAdjacentHTML('beforeend', '<p class="note" id="wait"><b>Thank you!</b> Your print file is being grown at full size. The download starts by itself in one to three minutes — please keep this page open.</p>');
+  location.href = '/download?txn=' + encodeURIComponent(txn);
+}
+fetch('/api/config').then(r => r.json()).then(c => {
+  price = c.price; demo = c.demo; paddle = c.paddle;
+  if (!paddle) return;
+  const sc = document.createElement('script'); sc.src = 'https://cdn.paddle.com/paddle/v2/paddle.js';
+  sc.onload = () => {
+    if (paddle.env === 'sandbox') Paddle.Environment.set('sandbox');
+    Paddle.Initialize({ token: paddle.token, eventCallback: ev => { if (ev.name === 'checkout.completed' && ev.data && ev.data.transaction_id) paid(ev.data.transaction_id); } });
+  };
+  document.head.append(sc);
+});
 
 $('place').addEventListener('input', () => {
   place = null; clearTimeout(timer);
@@ -65,7 +81,7 @@ $('f').addEventListener('submit', async e => {
   e.preventDefault(); $('err').textContent = '';
   if (!place) { $('err').textContent = 'Please choose your city from the list.'; return; }
   $('go').disabled = true;
-  $('out').innerHTML = '<div class="spin"></div><p class="muted">Reading the sky and growing your crystal…<br>this takes about fifteen seconds.</p>';
+  $('out').innerHTML = '<div class="spin"></div><p class="muted">Reading the sky and growing your crystal…<br>every crystal is grown from scratch, so this takes one to three minutes.</p>';
   try {
     const short = [place.name, place.country].filter(Boolean).join(', ');
     const r = await fetch('/api/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -76,12 +92,12 @@ $('f').addEventListener('submit', async e => {
       <li><b>${j.info.type}</b></li><li>No. <b>${j.info.id}</b></li><li>grew at <b>${s.cloudTemp} °C</b>, ${s.altitudeKm} km up</li>
       <li>on the ground: <b>${g.T} °C</b>, ${g.RH}% humidity</li></ul>
       <button class="btn" id="buy" style="max-width:420px">Get the print-ready file — $${price}</button>
-      <p class="note">${demo ? 'Demo mode: checkout is not connected, so the download is free.' : 'Secure checkout by Stripe.'} 5400 × 7200 px, prints up to 18 × 24 in at 300 dpi.</p>`;
+      <p class="note">${demo ? 'Demo mode: checkout is not connected, so the download is free.' : 'Secure checkout by Paddle.'} 5400 × 7200 px, prints up to 18 × 24 in at 300 dpi.</p>`;
     $('out').querySelector('img').src = j.image;
-    $('buy').onclick = async () => {
-      $('buy').disabled = true;
-      const c = await fetch('/api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ order: j.order }) }).then(r => r.json());
-      if (c.url) location.href = c.url; else { $('buy').disabled = false; alert(c.error || 'Checkout failed'); }
+    $('buy').onclick = () => {
+      if (demo) { location.href = '/download?demo=' + encodeURIComponent(j.order); return; }
+      if (!paddle || !window.Paddle) { alert('Checkout is not available right now. Please try again in a moment.'); return; }
+      Paddle.Checkout.open({ items: [{ priceId: paddle.priceId, quantity: 1 }], customData: { order: j.order } });
     };
   } catch (err) {
     $('out').innerHTML = '<p class="muted">Your snowflake will appear here.</p>'; $('err').textContent = err.message || 'Something went wrong.';
