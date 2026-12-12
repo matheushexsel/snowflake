@@ -1,3 +1,5 @@
+// Anonymous step counters for the host's analytics (no names, dates or places are sent).
+const track = (name, data) => { try { window.va && window.va('event', { name, data }); } catch (e) {} };
 // Home page behaviour: city search, free preview, Paddle checkout. Text comes from window.T (the page's language).
 const $ = id => document.getElementById(id), T = window.T;
 const tr = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]);
@@ -24,7 +26,7 @@ fetch('/api/config').then(r => r.json()).then(c => {
   const sc = document.createElement('script'); sc.src = 'https://cdn.paddle.com/paddle/v2/paddle.js';
   sc.onload = () => {
     if (paddle.env === 'sandbox') Paddle.Environment.set('sandbox');
-    Paddle.Initialize({ token: paddle.token, eventCallback: ev => { if (ev.name === 'checkout.completed' && ev.data && ev.data.transaction_id) paid(ev.data.transaction_id); } });
+    Paddle.Initialize({ token: paddle.token, eventCallback: ev => { if (ev.name === 'checkout.completed' && ev.data && ev.data.transaction_id) { track('purchase_completed'); paid(ev.data.transaction_id); } } });
     // show the buyer's local price (Paddle picks country and currency)
     Paddle.PricePreview({ items: [{ priceId: paddle.priceId, quantity: 1 }] }).then(r => {
       const t = r.data.details.lineItems[0].formattedTotals.total;
@@ -81,9 +83,11 @@ $('f').addEventListener('submit', async e => {
     buy.onclick = () => {
       if (demo) { location.href = '/download?demo=' + encodeURIComponent(j.order); return; }
       if (!paddle || !window.Paddle) { alert(T.err_checkout); return; }
+      track('checkout_opened', { type: j.info.type });
       Paddle.Checkout.open({ items: [{ priceId: paddle.priceId, quantity: 1 }], customData: { order: j.order } });
     };
     const fin = el('a', T.buy_final, 'note'); fin.href = T.refunds_url; fin.style.display = 'block';
+    track('preview_created', { type: j.info.type });
     $('out').replaceChildren(img, facts, buy, el('p', demo ? T.buy_demo : T.buy_note, 'note'), fin);
   } catch (err) {
     $('out').replaceChildren(el('p', T.out_empty, 'muted')); $('err').textContent = err.message || T.err_generic;
