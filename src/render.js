@@ -114,6 +114,10 @@ function prepare(sim, seed = 1) {
   return { F, K, half, radius, hf, mf, gx, gy, cx, cy, extent: Math.sqrt(ext) };
 }
 
+const clampf = (x, a, b) => (x < a ? a : x > b ? b : x);
+// exposure with a gentle toe: shadows stay black, highlights roll off to white
+const tone = x => { const e = 1 - Math.exp(-2.9 * x); return e * e * (3 - 2 * e) * 0.35 + e * 0.65; };
+
 /**
  * @param {object} [view] { rot: radians to rotate the crystal, twin: overlay a second copy turned 30° (twelve-branched star) }
  * @returns {{data:Buffer,size:number}} RGB on pure black
@@ -164,20 +168,35 @@ function renderFlake(prep, size, tint = [0.74, 0.88, 1.0], view = {}) {
       const cover = smooth(0.38, 0.6, M_);
       const inv = 1 / Math.sqrt(nxs * nxs + nys * nys + 1);
       const sl2 = 1 - inv * inv;                              // sin² of the surface tilt
-      const dark = Math.pow(sl2, 0.8);                        // dark-field: only tilted ice scatters light
+      // Dark-field photomicrograph: the crystal is clear ice on black. Flat faces pass the
+      // light straight through and stay dark; only tilted ice (edges, ridges, ribs) throws
+      // light into the lens.
+      const scat = Math.pow(sl2, 0.72);
+      // The lamp ring is not one colour: ice facing the key lamp scatters near-white, ice
+      // facing away picks up the cooler, bluer side, with a trace of violet across the axis.
+      const nl = Math.sqrt(nxs * nxs + nys * nys) + 1e-6, ux = nxs / nl, uy = nys / nl;
+      const k1 = 0.5 + 0.5 * (ux * -0.64 + uy * -0.77);       // 1 facing the key lamp, 0 facing away
+      const k2 = ux * 0.77 + uy * -0.64;                      // across the lamp axis
+      let cR = 0.36 + 0.64 * k1, cG = 0.62 + 0.38 * k1, cB = 1.0;
+      cR += 0.16 * Math.max(0, k2) * (1 - k1); cG -= 0.05 * Math.max(0, k2); // violet trace
+      cG += 0.05 * Math.max(0, -k2) * (1 - k1);                             // cyan trace
       const d1 = Math.max(0, (nxs * L1[0] + nys * L1[1] + L1[2]) * inv);
       const d2 = Math.max(0, (nxs * L2[0] + nys * L2[1] + L2[2]) * inv);
-      const s1 = Math.pow(d1, 22) * sl2 * 4.5, s2 = Math.pow(d2, 12) * sl2 * 2.2;
-      const rim = smooth(0.38, 0.5, M_) * (1 - smooth(0.5, 0.78, M_)); // thin bright outline
-      const body = 0.05 + 0.07 * H;
-      const base = body + 1.05 * dark + 0.22 * rim;
-      const R_ = base * tint[0] + s1 + s2 * 0.30;
-      const G_ = base * tint[1] + s1 + s2 * 0.55;
-      const B_ = base * tint[2] + s1 * 1.02 + s2 * 1.0;
+      const s1 = Math.pow(d1, 26) * sl2 * 5.5, s2 = Math.pow(d2, 14) * sl2 * 2.0; // glints
+      const rim = smooth(0.38, 0.5, M_) * (1 - smooth(0.5, 0.8, M_)); // the outline of the ice
+      // light falls off across the field, so one side of the crystal is brighter
+      const fall = 1 + 0.32 * clampf(-(sx * 0.64 + sy * 0.77) / (extent + 1), -1, 1);
+      // clear ice: a faint deep-blue glow that grows with thickness
+      const glow = (0.012 + 0.016 * Math.min(H, 2.2)) * fall;
+      const lit = (1.25 * scat + 0.30 * rim) * fall;
+      const R_ = glow * 0.46 * tint[0] / 0.74 + lit * cR * (0.55 + 0.45 * tint[0] / 0.74) + s1 + s2 * 0.35;
+      const G_ = glow * 0.68 * tint[1] / 0.88 + lit * cG + s1 + s2 * 0.6;
+      const B_ = glow * 1.00 + lit * cB + s1 * 1.02 + s2 * 1.0;
+      // filmic tone: deep blacks, long highlight roll-off to pure white
       const o = (py * size + px) * 3;
-      out[o] = 255 * cover * (1 - Math.exp(-2.5 * R_));
-      out[o + 1] = 255 * cover * (1 - Math.exp(-2.5 * G_));
-      out[o + 2] = 255 * cover * (1 - Math.exp(-2.5 * B_));
+      out[o] = 255 * cover * tone(R_);
+      out[o + 1] = 255 * cover * tone(G_);
+      out[o + 2] = 255 * cover * tone(B_);
     }
   }
   return { data: out, size };
