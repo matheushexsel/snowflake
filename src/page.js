@@ -32,7 +32,7 @@ ${extra}</head>`;
 
 // The site is a handful of short pages. Slugs are the same in every language.
 const { LEGAL, LEGAL_PAGES } = require('./legal');
-const CONTACT = process.env.CONTACT_EMAIL || 'contact@bornflake.com';
+const CONTACT = process.env.CONTACT_EMAIL || 'hello@bornflake.com';
 const PAGES = ['', 'create', 'examples', 'how-it-works', 'gift', 'faq', ...LEGAL_PAGES];
 const pathFor = (lang, page) => '/' + [lang === 'en' ? '' : lang, page].filter(Boolean).join('/');
 const pageUrl = (base, lang, page) => base + pathFor(lang, page);
