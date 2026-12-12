@@ -172,47 +172,62 @@ function columnar(form, design, capSim) {
   const capAt = capSim && sampler(capSim);
   for (const p of parts) { p.c = Math.cos(p.ang); p.s = Math.sin(p.ang); }
 
+  // ice thickness at a point (0 = air); leaves the crisp relief in DSUM
+  let DSUM = 0;
+  const at = (x, y) => {
+    let best = 0, sum = 0; DSUM = 0;
+    for (const p of parts) {
+      const dx = x - p.ox, dy = y - p.oy;
+      const a = dx * p.c + dy * p.s, b = -dx * p.s + dy * p.c; // along / across the axis
+      let t = 0; DET = 0;
+      if (p.kind === 'cap') {
+        const k = capSim.radius / p.w, X = a / p.squash * k, Y = b * k, cr = Math.cos(p.rot), sr = Math.sin(p.rot);
+        t = capAt(X * cr - Y * sr, X * sr + Y * cr);
+      } else {
+        const u = a / p.L;
+        if (u < -1 || u > 1) continue;
+        let wHere = p.w * (1 + 0.02 * p.wob((u + 1) / 2 * 0.999) - p.waist * (1 - u * u));
+        if (p.taper) wHere *= 1 - p.taper * Math.pow(Math.abs(u), 2.2);
+        if (p.point && u < -1 + 2 * p.point) wHere *= smooth(-1, -1 + 2 * p.point, u) * 0.93 + 0.07; // bullets come to a point at the centre
+        const v = b / wHere;
+        if (v < -1 || v > 1) continue;
+        if (p.kind === 'needle') t = needle(u, v, p.L, wHere, p);
+        else if (p.point) {
+          t = prism(Math.max(u, 0), v, p.L, wHere, p);
+          if (u < -1 + 2 * p.point) DET += 0.16 * line(v * wHere, 1.6) + 0.1 * line((Math.abs(v) - 0.55) * wHere, 1.5); // the pyramid's ridges
+        } else t = prism(u, v, p.L, wHere, p);
+        if (t > 0) t += 0.6;
+      }
+      if (t <= 0) continue;
+      sum += t; DSUM += DET;
+      if (t > best) best = t;
+    }
+    return best > 0 ? best + 0.3 * (sum - best) : 0;         // overlapping ice is thicker
+  };
+  // Each cell is sampled at seven points so edges at any angle get sub-cell coverage
+  // (a smooth outline in print) instead of a staircase.
+  const SUB = [[0, 0], [0.33, 0.1], [-0.33, -0.1], [0.1, -0.33], [-0.1, 0.33], [0.25, 0.3], [-0.25, -0.3]];
+  const cover = new Float32Array(N);
   let radius = 0;
   for (let r = -R + 2; r <= R - 2; r++)
     for (let q = -R + 2; q <= R - 2; q++) {
-      const x = q + r / 2, y = r * SQ3;
-      let best = 0, det = 0, sum = 0;
-      for (const p of parts) {
-        const dx = x - p.ox, dy = y - p.oy;
-        const a = dx * p.c + dy * p.s, b = -dx * p.s + dy * p.c; // along / across the axis
-        let t = 0; DET = 0;
-        if (p.kind === 'cap') {
-          const k = capSim.radius / p.w, X = a / p.squash * k, Y = b * k, cr = Math.cos(p.rot), sr = Math.sin(p.rot);
-          t = capAt(X * cr - Y * sr, X * sr + Y * cr);
-        } else {
-          const u = a / p.L;
-          if (u < -1 || u > 1) continue;
-          let wHere = p.w * (1 + 0.02 * p.wob((u + 1) / 2 * 0.999) - p.waist * (1 - u * u));
-          if (p.taper) wHere *= 1 - p.taper * Math.pow(Math.abs(u), 2.2);
-          if (p.point && u < -1 + 2 * p.point) wHere *= smooth(-1, -1 + 2 * p.point, u) * 0.93 + 0.07; // bullets come to a point at the centre
-          const v = b / wHere;
-          if (v < -1 || v > 1) continue;
-          if (p.kind === 'needle') t = needle(u, v, p.L, wHere, p);
-          else if (p.point) {
-            t = prism(Math.max(u, 0), v, p.L, wHere, p);
-            if (u < -1 + 2 * p.point) DET += 0.16 * line(v * wHere, 1.6) + 0.1 * line((Math.abs(v) - 0.55) * wHere, 1.5); // the pyramid's ridges
-          } else t = prism(u, v, p.L, wHere, p);
-          if (t > 0) t += 0.6;
-        }
-        if (t <= 0) continue;
-        sum += t; det += DET;
-        if (t > best) best = t;
+      const x = q + r / 2, y = r * SQ3, i = (r + R) * W + q + R;
+      let n = 0, tMax = 0, tC = 0, dC = 0;
+      for (let k = 0; k < 7; k++) {
+        const t = at(x + SUB[k][0], y + SUB[k][1]);
+        if (t > 0) { n++; if (t > tMax) tMax = t; }
+        if (k === 0) { tC = t; dC = DSUM; }
       }
-      if (best <= 0) continue;
-      const i = (r + R) * W + q + R;
-      mass[i] = best + 0.3 * (sum - best); // overlapping ice is thicker
-      detail[i] = det; frozenAt[i] = 1;
+      if (!n) continue;
+      cover[i] = n / 7;
+      if (n < 4) continue;
+      mass[i] = tC > 0 ? tC : tMax; detail[i] = dC; frozenAt[i] = 1;
       const d = Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
       if (d > radius) radius = d;
     }
   // crystals land at an angle
   const tilt = form === 'rosette' ? 0 : (-0.25 - 0.5 * rand()) * (rand() < 0.5 ? 1 : -1);
-  return { R, W, mass, frozenAt, detail, radius: Math.min(R - 12, radius), steps: capSim ? capSim.steps : 0, type, tilt };
+  return { R, W, mass, frozenAt, detail, cover, radius: Math.min(R - 12, radius), steps: capSim ? capSim.steps : 0, type, tilt };
 }
 
 /**
@@ -237,7 +252,7 @@ function triangulate(sim, ratio, rand) {
   const ageAt = sampler({ R, W, frozenAt: sim.frozenAt, mass: age });
   const rings = Array.from({ length: 9 + Math.floor(rand() * 10) }, () => ({ at: 0.12 + 0.85 * rand(), a: 0.04 + 0.09 * rand(), w: 1.3 + 2.2 * rand() }));
   const ringed = new Float32Array(N);
-  const mass = new Float32Array(N), frozenAt = new Int32Array(N).fill(-1);
+  const mass = new Float32Array(N), frozenAt = new Int32Array(N).fill(-1), cover = new Float32Array(N);
   const rad = a => a * Math.PI / 180;
   const src = [], dst = [];
   for (let k = 0; k < 6; k++) {
@@ -271,8 +286,9 @@ function triangulate(sim, ratio, rand) {
       const j = (r0 + R) * W + q0 + R;
       const f = n => (sim.frozenAt[n] >= 0 ? 1 : 0);
       const cov = f(j) * (1 - tq) * (1 - tr) + f(j + 1) * tq * (1 - tr) + f(j + W) * (1 - tq) * tr + f(j + W + 1) * tq * tr;
-      if (cov < 0.5) continue;
       const i = (r + R) * W + q + R;
+      cover[i] = cov;
+      if (cov < 0.5) continue;
       mass[i] = (sim.mass[j] * f(j) * (1 - tq) * (1 - tr) + sim.mass[j + 1] * f(j + 1) * tq * (1 - tr) + sim.mass[j + W] * f(j + W) * (1 - tq) * tr + sim.mass[j + W + 1] * f(j + W + 1) * tq * tr) / cov;
       frozenAt[i] = 1;
       const g = ageAt(sx, sy) * sim.radius;                  // growth rings: former outlines of the plate
@@ -285,7 +301,7 @@ function triangulate(sim, ratio, rand) {
   const { hexBlur } = require('./render');
   const soft = hexBlur(mass, W, 5), detail = new Float32Array(N);
   for (let i = 0; i < N; i++) if (frozenAt[i] >= 0) detail[i] = clamp(1.2 * (mass[i] - soft[i]), -0.2, 0.3) + ringed[i];
-  return { R, W, mass, frozenAt, detail, radius, steps: sim.steps };
+  return { R, W, mass, frozenAt, detail, cover, radius, steps: sim.steps };
 }
 
 module.exports = { columnar, triangulate };

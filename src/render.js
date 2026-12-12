@@ -49,16 +49,36 @@ function noiseField(F, cell, rnd) {
   return out;
 }
 
+/**
+ * The crystal's outline at fine resolution, free of grid steps.
+ * The simulation only says which hexagonal cells are ice, so a raw outline is a staircase
+ * wherever an edge does not run along the lattice. The mask is blurred over about one cell,
+ * which averages the steps away, and the edge is then re-drawn sharp on the blurred field's
+ * mid-level, so the outline is a smooth curve but still crisp.
+ * Shapes that come with their own sub-cell coverage (`cov`) need less smoothing.
+ * Returns 0 (air) … 1 (ice), crossing 0.5 on the outline.
+ */
+function outline(mask, cov, M, K, F) {
+  const coarse = hexBlur(Float32Array.from(cov || mask), M, cov ? 2 : OUTLINE.coarse);
+  const phi = hexBlur(upsample(coarse, M, K).data, F, OUTLINE.fine);
+  const c = cov ? 0.5 : OUTLINE.level, w = OUTLINE.width;
+  for (let i = 0; i < phi.length; i++) phi[i] = smooth(c - w, c + w, phi[i]);
+  return phi;
+}
+const OUTLINE = { coarse: +(process.env.OL_COARSE || 3), fine: +(process.env.OL_FINE || 5), level: +(process.env.OL_LEVEL || 0.43), width: +(process.env.OL_WIDTH || 0.17) };
+
 /** Build the fine-resolution ice fields once per crystal; reuse for preview and print. */
 function prepare(sim, seed = 1) {
-  const { R, W, frozenAt, mass: simMass, radius } = sim;
+  const { R, W, frozenAt, mass: simMass, radius, cover } = sim;
   const pad = 10, half = radius + pad, M = 2 * half + 1;
   const mask = new Float32Array(M * M), mass = new Float32Array(M * M), dist = new Float32Array(M * M);
+  const cov = cover ? new Float32Array(M * M) : null;
   for (let r = -half; r <= half; r++)
     for (let q = -half; q <= half; q++) {
       const f = frozenAt[(r + R) * W + q + R], i = (r + half) * M + q + half;
       if (Math.abs(q) >= R || Math.abs(r) >= R) continue;
       mask[i] = f >= 0 ? 1 : 0;
+      if (cover) cov[i] = cover[(r + R) * W + q + R];
       mass[i] = f >= 0 ? Math.min(3, simMass[(r + R) * W + q + R]) : 0;
     }
   // distance to the nearest edge, in cells (hex metric), capped
@@ -75,22 +95,22 @@ function prepare(sim, seed = 1) {
   }
   // Thickness of the ice: the simulated ice mass (ridges, ribs and sector lines are where
   // the model deposited more ice), with a rounded rim where the plate meets the air.
-  const massS = hexBlur(mass, M, 6);
+  const massS = hexBlur(mass, M, 6), distS = hexBlur(Float32Array.from(dist), M, 2); // smoothed: no grid steps in the rim
   const h = new Float32Array(M * M);
   for (let i = 0; i < M * M; i++) {
     if (!mask[i]) continue;
-    const slab = 1 - Math.exp(-dist[i] / 2.6);
+    const slab = 1 - Math.exp(-distS[i] / 2.6);
     h[i] = 0.42 * slab + 0.30 * massS[i];
     if (sim.detail) h[i] += sim.detail[(Math.floor(i / M) - half + R) * W + (i % M) - half + R] * Math.min(1, dist[i] / 3);
   }
   const K = 3;
   const up = upsample(hexBlur(h, M, 1), M, K), F = up.F;
   const hf = hexBlur(up.data, F, 2);
-  const mf = hexBlur(upsample(hexBlur(Float32Array.from(mask), M, 1), M, K).data, F, 3);
+  const mf = outline(mask, cov, M, K, F);
   // surface micro-texture (frost grain), not six-fold symmetric
   const rnd = mulberry(seed);
   const n1 = noiseField(F, 5, rnd), n2 = noiseField(F, 17, rnd);
-  for (let i = 0; i < F * F; i++) hf[i] = (hf[i] + 0.006 * n1[i] + 0.02 * n2[i]) * smooth(0.3, 0.72, mf[i]);
+  for (let i = 0; i < F * F; i++) hf[i] = (hf[i] + 0.002 * n1[i] + 0.012 * n2[i]) * smooth(0.3, 0.72, mf[i]);
   // cartesian gradient of the height field (per cell unit)
   const gx = new Float32Array(F * F), gy = new Float32Array(F * F);
   for (let y = 1; y < F - 1; y++) for (let i = y * F + 1; i < y * F + F - 1; i++) {
@@ -132,6 +152,8 @@ function renderFlake(prep, size, tint = [0.74, 0.88, 1.0], view = {}) {
   const L1 = [-0.52, -0.62, 0.59], L2 = [0.60, 0.55, 0.58];
   const rot = view.rot || 0, cr = Math.cos(rot), sr = Math.sin(rot);
   const twin = !!view.twin, ct = Math.cos(Math.PI / 6), st = Math.sin(Math.PI / 6), tw = 0.93;
+  // the outline is antialiased over about 1.3 output pixels, whatever the print size
+  const hw = Math.min(0.46, Math.max(0.1, 0.8 * scale));
   let m, h, nx, ny;
   // sample the ice fields at crystal coordinates (X, Y); returns false outside the data
   const sample = (X, Y) => {
@@ -140,7 +162,7 @@ function renderFlake(prep, size, tint = [0.74, 0.88, 1.0], view = {}) {
     const y0 = fy | 0, ty = fy - y0, x0 = fx | 0, tx = fx - x0, i = y0 * F + x0;
     const w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
     m = mf[i] * w00 + mf[i + 1] * w10 + mf[i + F] * w01 + mf[i + F + 1] * w11;
-    if (m < 0.3) return false;
+    if (m < 0.03) return false;
     h = hf[i] * w00 + hf[i + 1] * w10 + hf[i + F] * w01 + hf[i + F + 1] * w11;
     nx = gx[i] * w00 + gx[i + 1] * w10 + gx[i + F] * w01 + gx[i + F + 1] * w11;
     ny = gy[i] * w00 + gy[i + 1] * w10 + gy[i + F] * w01 + gy[i + F + 1] * w11;
@@ -162,10 +184,10 @@ function renderFlake(prep, size, tint = [0.74, 0.88, 1.0], view = {}) {
           H += h; GX += g2x; GY += g2y;
         }
       }
-      if (M_ < 0.3) continue;
+      if (M_ < 0.03) continue;
       // gradient back to screen axes, then to a surface normal
       const nxs = -(GX * cr - GY * sr) * S, nys = -(GX * sr + GY * cr) * S;
-      const cover = smooth(0.38, 0.6, M_);
+      const cover = smooth(0.5 - hw, 0.5 + hw, M_);
       const inv = 1 / Math.sqrt(nxs * nxs + nys * nys + 1);
       const sl2 = 1 - inv * inv;                              // sin² of the surface tilt
       // Dark-field photomicrograph: the crystal is clear ice on black. Flat faces pass the
