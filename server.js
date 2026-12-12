@@ -24,21 +24,32 @@ const DEMO = !PADDLE_KEY && !PRODUCTION;
 // requests there: the print file is grown again after payment.
 const SERVERLESS = !!process.env.VERCEL;
 const PRICE_CENTS = +(process.env.PRICE_CENTS || 1900);
-const MAX_JOBS = +(process.env.MAX_JOBS || (SERVERLESS ? 1 : 2));
+const MAX_JOBS = +(process.env.MAX_JOBS || 2);
 
 // --- render queue (each crystal is grown in its own thread) ---
 let running = 0; const waiting = [];
 function run(data) {
-  return new Promise((resolve, reject) => {
-    const start = () => {
-      running++;
-      const w = new Worker(path.join(__dirname, 'src/worker.js'), { workerData: data });
-      const done = fn => v => { running--; (waiting.shift() || (() => {}))(); fn(v); };
-      w.once('message', done(m => m.ok ? resolve({ png: m.png && Buffer.from(m.png), preview: m.preview && Buffer.from(m.preview), info: m.info }) : reject(new Error(m.error))));
-      w.once('error', done(reject));
+  let worker = null, queued = null, settled = false, fail;
+  const promise = new Promise((resolve, reject) => {
+    fail = reject;
+    const next = () => { running--; (waiting.shift() || (() => {}))(); };
+    queued = () => {
+      queued = null; running++;
+      worker = new Worker(path.join(__dirname, 'src/worker.js'), { workerData: data });
+      const done = fn => v => { if (settled) return; settled = true; next(); fn(v); };
+      worker.once('message', done(m => m.ok ? resolve({ png: m.png && Buffer.from(m.png), preview: m.preview && Buffer.from(m.preview), info: m.info }) : reject(new Error(m.error))));
+      worker.once('error', done(reject));
+      worker.once('exit', done(() => reject(new Error('Render stopped.'))));
     };
-    running < MAX_JOBS ? start() : waiting.push(start);
+    running < MAX_JOBS ? queued() : waiting.push(queued);
   });
+  // Stops a render nobody is waiting for any more, so it cannot hold up the next visitor.
+  promise.cancel = () => {
+    if (settled) return;
+    if (queued) { const i = waiting.indexOf(queued); if (i >= 0) waiting.splice(i, 1); settled = true; fail(new Error('Render cancelled.')); }
+    else if (worker) worker.terminate();
+  };
+  return promise;
 }
 
 // Growing a crystal takes a minute or more, so finished renders are held briefly in memory
@@ -98,15 +109,40 @@ app.get('/api/places', async (req, res) => {
   catch (e) { res.status(502).json({ error: e.message }); }
 });
 
-app.post('/api/preview', async (req, res) => {
+// A preview takes from 15 seconds to a few minutes. The reply is sent as a slow trickle of
+// blank space followed by the JSON, so phones and proxies do not drop a silent connection.
+// The page sends its own request id and repeats it when the connection is lost, which
+// joins the render already under way instead of starting a new crystal.
+const jobs = new Map();
+app.post('/api/preview', (req, res) => {
+  let job;
   try {
-    const request = parseRequest(req.body);
-    request.serial = cert.newSerial(); // every order gets its own serial → its own crystal
-    const order = cert.sign(request, 'order');
-    const { png, preview, info } = await run({ kind: 'poster', request, opt: { hd: !SERVERLESS, preview: true, baseUrl: BASE_URL, site: SITE } });
-    if (png) cachePut(order, { png, info }); // the print file, ready if they buy
-    res.json({ image: 'data:image/png;base64,' + preview.toString('base64'), info, order });
-  } catch (e) { res.status(400).json({ error: e.message, code: e.code }); }
+    const rid = /^[A-Za-z0-9_-]{8,40}$/.test(req.body.rid || '') ? req.body.rid : null;
+    job = rid && jobs.get(rid);
+    if (!job) {
+      const request = parseRequest(req.body);
+      request.serial = cert.newSerial(); // every order gets its own serial → its own crystal
+      const order = cert.sign(request, 'order');
+      const work = run({ kind: 'poster', request, opt: { hd: !SERVERLESS, preview: true, baseUrl: BASE_URL, site: SITE } });
+      job = { work, watchers: 0, result: work.then(({ png, preview, info }) => {
+        if (png) cachePut(order, { png, info }); // the print file, ready if they buy
+        return { image: 'data:image/png;base64,' + preview.toString('base64'), info, order };
+      }) };
+      job.result.catch(() => {});
+      if (rid) { jobs.set(rid, job); setTimeout(() => jobs.delete(rid), 15 * 60 * 1000).unref(); }
+    }
+  } catch (e) { return res.status(400).json({ error: e.message, code: e.code }); }
+  res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
+  res.write(' ');
+  const beat = setInterval(() => res.write(' '), 4000);
+  let open = true; job.watchers++;
+  const leave = () => {
+    if (!open) return; open = false; clearInterval(beat); job.watchers--;
+    // nobody listening: give the page a moment to reconnect, then stop the render
+    setTimeout(() => { if (job.watchers === 0) job.work.cancel(); }, 20000).unref();
+  };
+  res.on('close', leave);
+  job.result.then(j => j, e => ({ error: e.message, code: e.code })).then(j => { if (open) { clearInterval(beat); res.end(JSON.stringify(j)); } });
 });
 
 // Confirms with Paddle that a transaction is paid, and returns the order it paid for.

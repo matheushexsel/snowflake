@@ -58,9 +58,21 @@ $('f').addEventListener('submit', async e => {
   $('out').replaceChildren(el('div', null, 'spin'), el('p', T.out_wait, 'muted'));
   try {
     const short = [place.name, place.country].filter(Boolean).join(', ');
-    const r = await fetch('/api/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: $('name').value, date: $('date').value, hour: $('hour').value, label: short, lat: place.lat, lon: place.lon }) });
-    const j = await r.json(); if (!r.ok) throw new Error(T['err_' + j.code] || j.error || T.err_generic);
+    // the same request id is sent again if the connection drops, so the server carries on
+    // with the crystal it was already growing instead of starting another
+    const rid = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
+    const body = JSON.stringify({ rid, name: $('name').value, date: $('date').value, hour: $('hour').value, label: short, lat: place.lat, lon: place.lon });
+    let j;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const r = await fetch('/api/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+        j = await r.json(); break;
+      } catch (netErr) {
+        if (attempt >= 5) throw new Error(T.err_generic);
+        await new Promise(ok => setTimeout(ok, 2500));
+      }
+    }
+    if (j.error) throw new Error(T['err_' + j.code] || j.error || T.err_generic);
     const s = j.info.summary, g = j.info.ground;
     const img = el('img'); img.alt = T.out_alt; img.src = j.image;
     const facts = el('ul', null, 'facts');
