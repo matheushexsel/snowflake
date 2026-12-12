@@ -23,6 +23,23 @@ real weather record, on a print-ready certificate with a verifiable QR code.
    Unknown birth time → the whole 24 h of the day is used. Only one 30° wedge is simulated
    and unfolded by symmetry. Grid radius 800 cells; a crystal takes 15 s – 2.5 min to grow.
    The compiled `gg.wasm` is committed; rebuild with `npm run build:wasm` (needs clang + wasm-ld).
+   **Forms** (`src/crystal.js` picks, `src/shapes.js` builds) — the weather sets the odds of
+   each crystal form and the certificate's serial draws one:
+
+   | Form | When it is likely | How it is made |
+   |---|---|---|
+   | Six-fold plates, stars, dendrites | always the majority; most near −15 °C | grown by the model |
+   | Triangular plate / star | more likely near −2 °C | grown as a plate, then its six corners are moved to those of a clipped triangle (`triangulate`) |
+   | Twelve-branched star | a few percent everywhere | two grown stars overlaid 30° apart (twinning) |
+   | Solid / hollow column | −3…−10 °C or below −22 °C, drier air | built as a side-on hexagonal prism (`columnar`) |
+   | Needle | moist air near −5 °C | built |
+   | Capped column | hours spent in both a column and a plate regime | built |
+   | Bullet rosette | cold, high cloud (below −22 °C) | built |
+
+   The columnar forms are three-dimensional and cannot come out of the flat growth model, so
+   they are constructed geometrically with seeded proportions rather than simulated.
+   `FORCE_FORM=<planar|triangular|twelve|column|needle|capped|rosette>` overrides the draw —
+   **for testing only**: never set it in production, it changes which crystal a certificate re-grows.
 4. **Render + certificate** (`src/render.js`, `src/poster.js`) — dark-field "photomicrograph"
    shading of the simulated ice thickness on pure black; 5400 × 7200 px PNG (18 × 24 in at 300 dpi). One fixed layout:
    black panel, name / date / place bottom-left, QR + website bottom-right.

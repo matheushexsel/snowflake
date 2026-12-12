@@ -105,8 +105,49 @@ function designCrystal(hours, identity) {
   const meanT = conds.reduce((a, c) => a + c.Tc, 0) / n;
   const meanS = conds.reduce((a, c) => a + c.sat, 0) / n;
   const spreadD = Math.max(...conds.map(c => c.dendricity)) - Math.min(...conds.map(c => c.dendricity));
+  // ---- Which kind of crystal? (Nakaya diagram) ----
+  // The weather sets the odds of each form; the crystal's own path through the cloud picks one.
+  const temps = conds.map(c => c.Tc);
+  const columnarHours = temps.filter(t => (t < -3.5 && t > -10) || t < -22).length / n;
+  const plateHours = temps.filter(t => t <= -10 && t >= -22).length / n;
+  const w = {
+    planar: 0.9 + 0.8 * plateHours,                                    // plates, stars, dendrites
+    triangular: 0.07 + 0.35 * bump(meanT, -2, 2.5),                    // near-melting thin plates
+    twelve: 0.06 + 0.06 * meanS,                                       // twinned stars
+    column: 0.18 * columnarHours * (1.2 - meanS),                      // dry columnar air: solid / hollow prisms
+    needle: 0.02 + 0.4 * bump(meanT, -5.5, 2.5) * meanS,                     // moist air near -5 °C
+    capped: columnarHours > 0.15 && plateHours > 0.15 ? 0.12 : 0.02,   // fell from a columnar layer into a plate layer
+    rosette: meanT < -22 ? 0.10 + 0.2 * clamp((-22 - meanT) / 15, 0, 1) : 0.01, // cold, high cloud
+  };
+  let pick = rand() * Object.values(w).reduce((a, b) => a + b, 0), form = 'planar';
+  for (const [k, v] of Object.entries(w)) { if ((pick -= v) <= 0) { form = k; break; } }
+  if (process.env.FORCE_FORM) form = process.env.FORCE_FORM;
+  let rhoOut = rho;
+  if (form === 'twelve') {
+    // two crystals overlap, so each must be an open, broad-armed star or the twelve arms
+    // vanish into a lattice; the weather still steers the growth inside that band
+    stages.forEach(s => {
+      const t = 0.35 * clamp((1.44 - s.beta) / 0.28, 0, 1);
+      s.pulse = clamp(s.pulse, 0.97, 1.03);
+      s.beta = 1.36 - 0.05 * t; s.alpha = 0.235 - 0.04 * t; s.theta = 0.054 - 0.01 * t;
+      s.kappa = 0.0078 - 0.0015 * t; s.mu = 0.049 + 0.006 * t;
+    });
+    rhoOut = clamp(rho, 0.525, 0.545);
+  }
+  let tri = 0;
+  if (form === 'triangular') {
+    // triangular crystals are thin, slow-growing plates: pull the growth toward faceting
+    const k = 0.55 + 0.3 * rand();
+    stages.forEach(s => {
+      s.beta = lerp(s.beta, 1.5, k); s.alpha = lerp(s.alpha, 0.3, k); s.theta = lerp(s.theta, 0.07, k);
+      s.kappa = lerp(s.kappa, 0.01, k); s.mu = lerp(s.mu, 0.04, k);
+    });
+    rhoOut = lerp(rho, 0.55, k);
+    tri = 1.3 + 0.45 * rand(); // how far the fast faces outran the slow ones
+  }
+
   return {
-    rho, stages, meanD, spreadD,
+    rho: rhoOut, stages, meanD, spreadD, form, tri, rand, formOdds: w,
     summary: {
       cloudTemp: +meanT.toFixed(1), nucleationTemp: +first.Tc.toFixed(1),
       saturation: Math.round(meanS * 100), altitudeKm: +(first.offset + Math.max(0, hours[0].T) / LAPSE).toFixed(1),
@@ -118,6 +159,7 @@ function designCrystal(hours, identity) {
 /** Name the crystal from what actually grew (Magono–Lee style classes). */
 function classify(sim, design) {
   const { R, W, frozenAt, radius } = sim;
+  if (sim.type) return { type: sim.type, fill: 1 }; // columnar forms name themselves
   let ice = 0, area = 0;
   for (let r = -radius; r <= radius; r++)
     for (let q = -radius; q <= radius; q++) {
@@ -132,6 +174,8 @@ function classify(sim, design) {
   else if (fill > 0.48) type = design.spreadD > 0.45 ? 'Plate with dendritic extensions' : 'Broad-branched star';
   else if (fill > 0.3) type = 'Stellar dendrite';
   else type = design.meanD > 0.6 ? 'Fernlike stellar dendrite' : 'Simple star';
+  if (design.form === 'triangular') type = fill > 0.55 ? 'Triangular plate' : 'Triangular star';
+  if (design.form === 'twelve') type = 'Twelve-branched star';
   return { type, fill: +fill.toFixed(3) };
 }
 

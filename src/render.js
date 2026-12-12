@@ -96,45 +96,83 @@ function prepare(sim, seed = 1) {
     const hq = (hf[i + 1] - hf[i - 1]) * 0.5 * K, hr = (hf[i + F] - hf[i - F]) * 0.5 * K;
     gx[i] = hq; gy[i] = (hr - hq * 0.5) / SQ3;
   }
-  return { F, K, half, radius, hf, mf, gx, gy };
+  // frame the crystal on its own bounding box (triangles and columns are not centred on the seed)
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (let r = -half; r <= half; r++) for (let q = -half; q <= half; q++) {
+    if (!mask[(r + half) * M + q + half]) continue;
+    const x = q + r / 2, y = r * SQ3;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  let ext = 0;
+  for (let r = -half; r <= half; r++) for (let q = -half; q <= half; q++) {
+    if (!mask[(r + half) * M + q + half]) continue;
+    const dx = q + r / 2 - cx, dy = r * SQ3 - cy, d2 = dx * dx + dy * dy;
+    if (d2 > ext) ext = d2;
+  }
+  return { F, K, half, radius, hf, mf, gx, gy, cx, cy, extent: Math.sqrt(ext) };
 }
 
-/** @returns {{data:Buffer,size:number}} RGB on pure black */
-function renderFlake(prep, size, tint = [0.74, 0.88, 1.0]) {
-  const { F, K, half, radius, hf, mf, gx, gy } = prep;
+/**
+ * @param {object} [view] { rot: radians to rotate the crystal, twin: overlay a second copy turned 30° (twelve-branched star) }
+ * @returns {{data:Buffer,size:number}} RGB on pure black
+ */
+function renderFlake(prep, size, tint = [0.74, 0.88, 1.0], view = {}) {
+  const { F, K, half, hf, mf, gx, gy, cx, cy, extent } = prep;
   const out = Buffer.alloc(size * size * 3);
-  const scale = (radius + 5) / (size / 2 * 0.985); // cells per pixel
+  const scale = (extent + 5) / (size / 2 * 0.985); // cells per pixel
   const c = size / 2;
   const S = 7.5; // relief strength
   // lights (unit vectors): key from upper-left, cool fill from lower-right
   const L1 = [-0.52, -0.62, 0.59], L2 = [0.60, 0.55, 0.58];
+  const rot = view.rot || 0, cr = Math.cos(rot), sr = Math.sin(rot);
+  const twin = !!view.twin, ct = Math.cos(Math.PI / 6), st = Math.sin(Math.PI / 6), tw = 0.93;
+  let m, h, nx, ny;
+  // sample the ice fields at crystal coordinates (X, Y); returns false outside the data
+  const sample = (X, Y) => {
+    const r = Y / SQ3, fy = (r + half) * K, fx = (X - r / 2 + half) * K;
+    if (fy < 1 || fy >= F - 2 || fx < 1 || fx >= F - 2) { m = 0; return false; }
+    const y0 = fy | 0, ty = fy - y0, x0 = fx | 0, tx = fx - x0, i = y0 * F + x0;
+    const w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
+    m = mf[i] * w00 + mf[i + 1] * w10 + mf[i + F] * w01 + mf[i + F + 1] * w11;
+    if (m < 0.3) return false;
+    h = hf[i] * w00 + hf[i + 1] * w10 + hf[i + F] * w01 + hf[i + F + 1] * w11;
+    nx = gx[i] * w00 + gx[i + 1] * w10 + gx[i + F] * w01 + gx[i + F + 1] * w11;
+    ny = gy[i] * w00 + gy[i + 1] * w10 + gy[i + F] * w01 + gy[i + F + 1] * w11;
+    return true;
+  };
   for (let py = 0; py < size; py++) {
-    const Y = (py + 0.5 - c) * scale, r = Y / SQ3, fy = (r + half) * K;
-    if (fy < 1 || fy >= F - 2) continue;
-    const y0 = fy | 0, ty = fy - y0;
     for (let px = 0; px < size; px++) {
-      const X = (px + 0.5 - c) * scale, fx = (X - r / 2 + half) * K;
-      if (fx < 1 || fx >= F - 2) continue;
-      const x0 = fx | 0, tx = fx - x0, i = y0 * F + x0;
-      const w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
-      const m = mf[i] * w00 + mf[i + 1] * w10 + mf[i + F] * w01 + mf[i + F + 1] * w11;
-      if (m < 0.3) continue;
-      const cover = smooth(0.38, 0.6, m);
-      const h = hf[i] * w00 + hf[i + 1] * w10 + hf[i + F] * w01 + hf[i + F + 1] * w11;
-      const nx = -(gx[i] * w00 + gx[i + 1] * w10 + gx[i + F] * w01 + gx[i + F + 1] * w11) * S;
-      const ny = -(gy[i] * w00 + gy[i + 1] * w10 + gy[i + F] * w01 + gy[i + F + 1] * w11) * S;
-      const inv = 1 / Math.sqrt(nx * nx + ny * ny + 1);
+      const sx = (px + 0.5 - c) * scale, sy = (py + 0.5 - c) * scale;
+      // screen → crystal: undo the view rotation, then offset to the crystal's centre
+      const X = sx * cr + sy * sr, Y = -sx * sr + sy * cr;
+      let M_ = 0, H = 0, GX = 0, GY = 0;
+      if (sample(X + cx, Y + cy)) { M_ = m; H = h; GX = nx; GY = ny; }
+      if (twin) {
+        const X2 = (X * ct + Y * st) / tw, Y2 = (-X * st + Y * ct) / tw;
+        if (sample(X2 + cx, Y2 + cy)) {
+          // the second crystal lies on top; its gradient turns back with it
+          const g2x = nx * ct - ny * st, g2y = nx * st + ny * ct;
+          if (m > M_) M_ = m;
+          H += h; GX += g2x; GY += g2y;
+        }
+      }
+      if (M_ < 0.3) continue;
+      // gradient back to screen axes, then to a surface normal
+      const nxs = -(GX * cr - GY * sr) * S, nys = -(GX * sr + GY * cr) * S;
+      const cover = smooth(0.38, 0.6, M_);
+      const inv = 1 / Math.sqrt(nxs * nxs + nys * nys + 1);
       const sl2 = 1 - inv * inv;                              // sin² of the surface tilt
       const dark = Math.pow(sl2, 0.8);                        // dark-field: only tilted ice scatters light
-      const d1 = Math.max(0, (nx * L1[0] + ny * L1[1] + L1[2]) * inv);
-      const d2 = Math.max(0, (nx * L2[0] + ny * L2[1] + L2[2]) * inv);
+      const d1 = Math.max(0, (nxs * L1[0] + nys * L1[1] + L1[2]) * inv);
+      const d2 = Math.max(0, (nxs * L2[0] + nys * L2[1] + L2[2]) * inv);
       const s1 = Math.pow(d1, 22) * sl2 * 4.5, s2 = Math.pow(d2, 12) * sl2 * 2.2;
-      const rim = smooth(0.38, 0.5, m) * (1 - smooth(0.5, 0.78, m)); // thin bright outline
-      const body = 0.05 + 0.07 * h;
+      const rim = smooth(0.38, 0.5, M_) * (1 - smooth(0.5, 0.78, M_)); // thin bright outline
+      const body = 0.05 + 0.07 * H;
       const base = body + 1.05 * dark + 0.22 * rim;
-      let R_ = base * tint[0] + s1 + s2 * 0.30;
-      let G_ = base * tint[1] + s1 + s2 * 0.55;
-      let B_ = base * tint[2] + s1 * 1.02 + s2 * 1.0;
+      const R_ = base * tint[0] + s1 + s2 * 0.30;
+      const G_ = base * tint[1] + s1 + s2 * 0.55;
+      const B_ = base * tint[2] + s1 * 1.02 + s2 * 1.0;
       const o = (py * size + px) * 3;
       out[o] = 255 * cover * (1 - Math.exp(-2.5 * R_));
       out[o + 1] = 255 * cover * (1 - Math.exp(-2.5 * G_));
