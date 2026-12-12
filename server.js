@@ -143,7 +143,7 @@ app.post('/api/checkout', express.json({ limit: '4kb' }), async (req, res) => {
       r = await paypal('/v2/checkout/orders', { method: 'POST', body: JSON.stringify({
         intent: 'CAPTURE',
         purchase_units: [{ custom_id: orderHash(order), description: SITE + ' snowflake certificate', amount: { currency_code: p.currency, value: p.value } }],
-        payment_source: { paypal: { experience_context: { brand_name: SITE, shipping_preference: 'NO_SHIPPING', user_action: 'PAY_NOW', return_url: BASE_URL + back + '?paid=paypal', cancel_url: BASE_URL + back } } },
+        payment_source: { paypal: { experience_context: { brand_name: SITE, shipping_preference: 'NO_SHIPPING', user_action: 'PAY_NOW', landing_page: 'GUEST_CHECKOUT', return_url: BASE_URL + back + '?paid=paypal', cancel_url: BASE_URL + back } } },
       }) });
       const j = await r.json().catch(() => ({}));
       url = ((j.links || []).find(l => l.rel === 'payer-action' || l.rel === 'approve') || {}).href;
