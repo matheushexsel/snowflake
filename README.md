@@ -37,7 +37,11 @@ real weather record, on a print-ready certificate with a verifiable QR code.
    | Bullet rosette | cold, high cloud (below −22 °C) | built |
 
    The columnar forms are three-dimensional and cannot come out of the flat growth model, so
-   they are constructed geometrically with seeded proportions rather than simulated.
+   they are constructed geometrically with seeded detail: sloped prism facets, stepped end
+   faces, funnel-shaped hollows with terraces, trapped air bubbles, growth lines and bands.
+   A capped column's two end plates are real grown crystals, drawn foreshortened on the column.
+   Triangular plates also carry growth rings taken from the order in which their cells froze.
+   This crisp relief travels in the crystal's optional `detail` field, which the renderer adds unblurred.
    `FORCE_FORM=<planar|triangular|twelve|column|needle|capped|rosette>` overrides the draw —
    **for testing only**: never set it in production, it changes which crystal a certificate re-grows.
 4. **Render + certificate** (`src/render.js`, `src/poster.js`) — dark-field "photomicrograph"

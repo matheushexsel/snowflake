@@ -20,8 +20,12 @@ async function describe(request) {
   let sim, view = {};
   if (design.form === 'planar') sim = grow({ R: GRID_R, rho: design.rho, stages: design.stages, fill: GRID_FILL });
   else if (design.form === 'twelve') { sim = grow({ R: GRID_R, rho: design.rho, stages: design.stages, fill: GRID_FILL }); view = { twin: true }; }
-  else if (design.form === 'triangular') { sim = triangulate(grow({ R: GRID_R, rho: design.rho, stages: design.stages, fill: GRID_FILL }), design.tri); view = { rot: Math.PI }; }
-  else { sim = columnar(design.form, design); view = { rot: sim.tilt }; }
+  else if (design.form === 'triangular') { sim = triangulate(grow({ R: GRID_R, rho: design.rho, stages: design.stages, fill: GRID_FILL }), design.tri, design.rand); view = { rot: Math.PI }; }
+  else {
+    // a capped column's end plates are real grown crystals
+    const cap = design.form === 'capped' ? grow({ R: GRID_R, rho: design.rho, stages: design.stages, fill: GRID_FILL }) : null;
+    sim = columnar(design.form, design, cap); view = { rot: sim.tilt };
+  }
   const { type } = classify(sim, design);
   // fingerprint of the crystal's exact shape (which cells are ice)
   const shape = Buffer.alloc(sim.frozenAt.length);

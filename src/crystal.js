@@ -141,6 +141,7 @@ function designCrystal(hours, identity) {
     stages.forEach(s => {
       s.beta = lerp(s.beta, 1.5, k); s.alpha = lerp(s.alpha, 0.3, k); s.theta = lerp(s.theta, 0.07, k);
       s.kappa = lerp(s.kappa, 0.01, k); s.mu = lerp(s.mu, 0.04, k);
+      s.pulse = clamp(1 + 2.2 * (s.pulse - 1), 0.86, 1.14); // gusts of moist air leave growth rings on a plate
     });
     rhoOut = lerp(rho, 0.55, k);
     tri = 1.3 + 0.45 * rand(); // how far the fast faces outran the slow ones

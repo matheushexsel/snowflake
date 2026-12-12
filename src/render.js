@@ -81,6 +81,7 @@ function prepare(sim, seed = 1) {
     if (!mask[i]) continue;
     const slab = 1 - Math.exp(-dist[i] / 2.6);
     h[i] = 0.42 * slab + 0.30 * massS[i];
+    if (sim.detail) h[i] += sim.detail[(Math.floor(i / M) - half + R) * W + (i % M) - half + R] * Math.min(1, dist[i] / 3);
   }
   const K = 3;
   const up = upsample(hexBlur(h, M, 1), M, K), F = up.F;
@@ -182,4 +183,4 @@ function renderFlake(prep, size, tint = [0.74, 0.88, 1.0], view = {}) {
   return { data: out, size };
 }
 
-module.exports = { prepare, renderFlake };
+module.exports = { prepare, renderFlake, hexBlur };
