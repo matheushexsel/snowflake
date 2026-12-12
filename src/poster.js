@@ -1,7 +1,7 @@
 // Composes the printable certificate. One standard layout for everyone:
 // a pitch-black panel with the crystal, then name / date / place bottom-left
 // and the verification QR code bottom-right; the website is a centred footer.
-require('./fonts'); // before sharp draws any text
+const { textPath } = require('./text');
 const sharp = require('sharp');
 const QRCode = require('qrcode');
 
@@ -34,11 +34,11 @@ async function composePoster(o) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
   <rect width="${W}" height="${H}" fill="#fff"/>
   <rect x="${px}" y="${py}" width="${pw}" height="${ph}" fill="#000"/>
-  <g font-family="Inter, Helvetica, Arial, sans-serif" fill="#111">
-    <text x="${tx}" y="${ty}" font-size="${nameSize}" font-weight="600">${esc(name)}</text>
-    <text x="${tx}" y="${ty + 175 * u}" font-size="${104 * u}" font-weight="300">${esc(prettyDate(o.request.date, o.request.hour))}</text>
-    <text x="${tx}" y="${ty + 330 * u}" font-size="${104 * u}" font-weight="300">${esc(o.request.label)}</text>
-    <text x="${W / 2}" y="${H - 150 * u}" font-size="${72 * u}" text-anchor="middle" fill="#000" font-weight="500" letter-spacing="${3 * u}">${esc(o.site)}</text>
+  <g fill="#111">
+    <path d="${textPath(name, { x: tx, y: ty, size: nameSize, weight: 600 })}"/>
+    <path d="${textPath(prettyDate(o.request.date, o.request.hour), { x: tx, y: ty + 175 * u, size: 104 * u, weight: 300 })}"/>
+    <path d="${textPath(o.request.label, { x: tx, y: ty + 330 * u, size: 104 * u, weight: 300 })}"/>
+    <path fill="#000" d="${textPath(o.site, { x: W / 2, y: H - 150 * u, size: 72 * u, weight: 500, anchor: 'middle', spacing: 3 * u })}"/>
   </g></svg>`;
 
   // the crystal, with a faint optical bloom, centred in the black panel
@@ -50,10 +50,10 @@ async function composePoster(o) {
 
   if (o.watermark) {
     const wm = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
-      <g font-family="Inter, sans-serif" font-weight="700" fill="#fff" opacity="0.22" text-anchor="middle" font-size="${520 * u}" transform="rotate(-32 ${W / 2} ${py + ph / 2})">
-      <text x="${W / 2}" y="${py + ph / 2 - 900 * u}">PREVIEW</text><text x="${W / 2}" y="${py + ph / 2 + 180 * u}">PREVIEW</text><text x="${W / 2}" y="${py + ph / 2 + 1260 * u}">PREVIEW</text></g>
+      <g fill="#fff" opacity="0.22" transform="rotate(-32 ${W / 2} ${py + ph / 2})">
+      <path d="${textPath('PREVIEW', { x: W / 2, y: py + ph / 2 - 900 * u, size: 520 * u, weight: 700, anchor: 'middle' })}"/><path d="${textPath('PREVIEW', { x: W / 2, y: py + ph / 2 + 180 * u, size: 520 * u, weight: 700, anchor: 'middle' })}"/><path d="${textPath('PREVIEW', { x: W / 2, y: py + ph / 2 + 1260 * u, size: 520 * u, weight: 700, anchor: 'middle' })}"/></g>
       <rect x="${qrX}" y="${qrY}" width="${qr}" height="${qr}" fill="none" stroke="#999" stroke-width="${4 * u}" stroke-dasharray="${20 * u}"/>
-      <text x="${qrX + qr / 2}" y="${qrY + qr / 2 + 20 * u}" font-family="Inter, sans-serif" font-size="${60 * u}" fill="#777" text-anchor="middle">QR code</text></svg>`;
+      <path fill="#777" d="${textPath('QR code', { x: qrX + qr / 2, y: qrY + qr / 2 + 20 * u, size: 60 * u, anchor: 'middle' })}"/></svg>`;
     layers.push({ input: Buffer.from(wm), left: 0, top: 0 });
   } else {
     const code = await QRCode.toBuffer(o.verifyUrl, { errorCorrectionLevel: 'M', margin: 0, width: qr, color: { dark: '#000000', light: '#ffffff' } });
