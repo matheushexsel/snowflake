@@ -18,18 +18,23 @@ document.querySelectorAll('[data-lang]').forEach(a => a.addEventListener('click'
 const back = new URLSearchParams(location.search);
 const goDownload = q => {
   track('purchase_completed');
-  const p = document.createElement('p'); p.className = 'note'; p.textContent = T.paid;
-  if ($('out')) $('out').replaceChildren(p);
-  location.href = '/download?' + q;
+  // a clear "paid" panel with a button, in case the browser does not start the download by itself
+  const h = document.createElement('p'); h.className = 'paid'; h.textContent = T.paid;
+  const a = document.createElement('a'); a.className = 'btn'; a.href = '/download?' + q; a.textContent = T.paid_btn;
+  a.style.cssText = 'display:block;text-align:center;text-decoration:none;max-width:420px';
+  if ($('out')) { $('out').replaceChildren(h, a); $('out').scrollIntoView({ block: 'center' }); }
+  setTimeout(() => { location.href = '/download?' + q; }, 600);
 };
 if (back.get('payment_id')) {          // Dodo Payments
   history.replaceState(null, '', location.pathname);
   if (back.get('status') === 'succeeded') goDownload('pay=' + encodeURIComponent(back.get('payment_id')));
   else if ($('err')) $('err').textContent = T.err_checkout;
-} else if (back.get('paid') === 'paypal' && back.get('token')) {   // PayPal: the order token waited in this browser
+} else if (back.get('paid') === 'paypal' && back.get('token')) {   // PayPal: the sealed order comes back in the address
   history.replaceState(null, '', location.pathname);
   let saved = ''; try { saved = localStorage.getItem('order') || ''; } catch (e) {}
-  if (saved) goDownload('pp=' + encodeURIComponent(back.get('token')) + '&o=' + encodeURIComponent(saved));
+  const pp = 'pp=' + encodeURIComponent(back.get('token'));
+  if (back.get('k')) goDownload(pp + '&k=' + encodeURIComponent(back.get('k')));
+  else if (saved) goDownload(pp + '&o=' + encodeURIComponent(saved));
   else if ($('err')) $('err').textContent = T.err_checkout;
 }
 fetch('/api/config').then(r => r.json()).then(c => {

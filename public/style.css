@@ -107,3 +107,5 @@ p.center{margin-top:34px}
 .legal p{line-height:1.65}
 .legal a,.legal-links a{color:var(--accent)}
 .legal-links{font-size:.9rem}
+
+.paid{font-size:17px;line-height:1.5;color:var(--ink);margin:8px 0 4px;padding:16px;border:1px solid var(--accent);border-radius:10px}
