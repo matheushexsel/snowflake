@@ -4,7 +4,7 @@ Turns a name, date, time and place of birth into a one-of-one snow crystal, grow
 real weather record, on a print-ready certificate with a verifiable QR code.
 
     npm install
-    npm start            # http://localhost:3000  (demo checkout until Stripe is configured)
+    npm start            # http://localhost:3000  (demo checkout until Paddle is configured)
     node scripts/sample.js "Sao Paulo" 1995-12-25 x "Full Name" hd   # x = time unknown
 
 ## How it works
@@ -53,26 +53,60 @@ real weather record, on a print-ready certificate with a verifiable QR code.
    individual growth path, so identical birth details still give different crystals. On issue,
    a hash of the crystal's shape is recorded in `data/issued.txt` (shape hash + certificate
    number only — no personal data); a shape that is already taken is refused and re-grown.
-   **Back this file up** — it is the uniqueness guarantee.
+   **Back this file up** — it is the uniqueness guarantee. With a Vercel Blob store connected,
+   the registry is kept there instead (one small blob per issued crystal).
 
 ## Configuration (environment variables)
 
 | Variable | Purpose |
 |---|---|
-| `BASE_URL` | Public site URL — printed into every QR code. Set before selling. |
-| `CERT_SECRET` | Signing key. **Back it up**: if lost, old certificates stop verifying. |
-| `STRIPE_SECRET_KEY` | Enables real Stripe Checkout. Without it, downloads are free (demo). |
-| `PRICE_CENTS` | Default `1900`. |
+| `BASE_URL` | Public site URL, e.g. `https://yourdomain.com` — printed into every QR code. Set before selling. |
+| `CERT_SECRET` | Signing key (any long random string). **Back it up**: if lost, old certificates stop verifying. |
 | `SITE_NAME` | Text printed under the QR code. Defaults to the host of `BASE_URL`. |
-| `REGISTRY_FILE` | Where issued-crystal fingerprints are kept. Default `data/issued.txt`. |
+| `PADDLE_API_KEY` | Paddle server API key. Without it the site is in demo mode (free downloads) locally, and refuses downloads in production. |
+| `PADDLE_CLIENT_TOKEN` | Paddle client-side token (used by Paddle.js in the browser). |
+| `PADDLE_PRICE_ID` | The `pri_…` id of the $19 price in your Paddle catalog. |
+| `PADDLE_ENV` | `sandbox` (default) or `live`. |
+| `PRICE_CENTS` | Price shown on the button. Default `1900`. Keep it equal to the Paddle price. |
+| `BLOB_READ_WRITE_TOKEN` | Set automatically when a Vercel Blob store is connected; the registry then lives there. |
+| `BLOB_ACCESS` | `private` (default) or `public` — must match how the Blob store was created. |
+| `REGISTRY_FILE` | Registry file when no Blob store is connected. Default `data/issued.txt`. |
+
+## Payments (Paddle Billing)
+
+The buy button opens Paddle's overlay checkout for `PADDLE_PRICE_ID`, carrying the signed
+order in the transaction's `custom_data`. When Paddle reports `checkout.completed`, the page
+requests `/download?txn=<transaction id>`; the server asks Paddle's API whether that
+transaction is paid, for the right price, and which order it carries, and only then grows
+and streams the print file. No webhook is needed.
+
+## Deploying on Vercel
+
+`vercel.json` routes everything to one function (`api/index.js` → the Express app) with a
+300 s limit and bundles `src/`, `native/` (the wasm) and `fonts/`. Static files come from `public/`.
+
+1. Import the GitHub repo in Vercel (framework preset: Other; no build command).
+2. Storage → create a **Blob** store and connect it to the project (this is the registry).
+3. Add the environment variables above (Production): `BASE_URL`, `CERT_SECRET`, `SITE_NAME`,
+   the four `PADDLE_*` values.
+4. Add the domain under Settings → Domains, and in Paddle add it as an approved checkout
+   domain and set the default payment link to the site's home page.
+5. Deploy, then buy one certificate in Paddle sandbox mode before switching `PADDLE_ENV` to `live`.
+
+On Vercel nothing is kept between requests: the preview grows the crystal once, and after
+payment the print file is grown again (one to three minutes) and streamed to the buyer.
+Limits that matter: Hobby gives 300 s, 2 GB and 1 vCPU per request; Pro gives up to 800 s,
+4 GB and 2 vCPU (raise `maxDuration` in `vercel.json` on Pro). A print render peaked at
+about 0.35 GB and 120 s on the development machine.
 
 ## Before launch
 
-- Stripe path is written but has not been run against a real Stripe account.
+- Not yet run on Vercel or against a real Paddle account: the payment checks were tested
+  against a stand-in Paddle API, and the Paddle.js overlay has not been opened in a browser.
+- Slow crystals take up to ~2.5 min on a fast core; on Vercel's 1 vCPU they may approach the
+  300 s Hobby limit. Lower `maxSteps` in `src/sim.js` or use Pro if renders time out.
 - Open-Meteo's free tier is non-commercial; a paid API plan is needed to sell.
-- Fonts used on the certificate: Inter, Bitstream Charter, JetBrains Mono — install on the server.
-- Previews hold the HTTP request open for up to a few minutes; put a job queue + progress
-  polling in front before real traffic.
-- Add rate limiting on `/api/preview` (each preview costs up to ~2.5 min of CPU).
+- Add rate limiting on `/api/preview` (Vercel Firewall → rate limit rule): each preview costs
+  up to a few minutes of CPU.
 - The growth algorithm must stay frozen once certificates are sold, or old QR codes will
   re-grow a different crystal. Version it (`v` field in the token) before changing anything.

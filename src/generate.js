@@ -1,5 +1,6 @@
 // End-to-end pipeline: birth details → weather → crystal → certificate PNG.
 // Runs inside a worker thread (see worker.js) so the web server stays responsive.
+require('./fonts'); // before sharp draws any text
 const crypto = require('crypto');
 const sharp = require('sharp');
 const { getBirthWeather } = require('./weather');

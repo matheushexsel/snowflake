@@ -1,6 +1,7 @@
 // Composes the printable certificate. One standard layout for everyone:
 // a pitch-black panel with the crystal, then name / date / place bottom-left
 // and the verification QR code bottom-right with the website under it.
+require('./fonts'); // before sharp draws any text
 const sharp = require('sharp');
 const QRCode = require('qrcode');
 
