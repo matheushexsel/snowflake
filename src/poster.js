@@ -1,6 +1,6 @@
 // Composes the printable certificate. One standard layout for everyone:
 // a pitch-black panel with the crystal, then name / date / place bottom-left
-// and the verification QR code bottom-right with the website under it.
+// and the verification QR code bottom-right; the website is a centred footer.
 require('./fonts'); // before sharp draws any text
 const sharp = require('sharp');
 const QRCode = require('qrcode');
@@ -38,7 +38,7 @@ async function composePoster(o) {
     <text x="${tx}" y="${ty}" font-size="${nameSize}" font-weight="600">${esc(name)}</text>
     <text x="${tx}" y="${ty + 175 * u}" font-size="${104 * u}" font-weight="300">${esc(prettyDate(o.request.date, o.request.hour))}</text>
     <text x="${tx}" y="${ty + 330 * u}" font-size="${104 * u}" font-weight="300">${esc(o.request.label)}</text>
-    <text x="${qrX + qr / 2}" y="${qrY + qr + 105 * u}" font-size="${66 * u}" text-anchor="middle" fill="#8a0f1e" font-weight="500">${esc(o.site)}</text>
+    <text x="${W / 2}" y="${H - 150 * u}" font-size="${72 * u}" text-anchor="middle" fill="#000" font-weight="500" letter-spacing="${3 * u}">${esc(o.site)}</text>
   </g></svg>`;
 
   // the crystal, with a faint optical bloom, centred in the black panel
