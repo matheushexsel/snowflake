@@ -32,7 +32,7 @@ const TIERS = {
 };
 const EURO = 'AT BE CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK';
 const MAP = {
-  BRL: 'BR', EUR: EURO, GBP: 'GB', CAD: 'CA', AUD: 'AU', NZD: 'NZ', CHF: 'CH LI', SEK: 'SE', NOK: 'NO', DKK: 'DK',
+  BRL: 'BR', EUR: EURO, CAD: 'CA', AUD: 'AU', NZD: 'NZ', CHF: 'CH LI', SEK: 'SE', NOK: 'NO', DKK: 'DK',
   PLN: 'PL', CZK: 'CZ', HUF: 'HU', JPY: 'JP', KRW: 'KR', SGD: 'SG', HKD: 'HK', TWD: 'TW', INR: 'IN', MXN: 'MX',
   ZAR: 'ZA', ILS: 'IL', THB: 'TH', CNY: 'CN', PEN: 'PE',
   USD12: 'AR CL UY PY BO EC CR PA DO GT SV HN CO TR MY RO BG RS UA GE AM KZ MA TN JO',
@@ -45,16 +45,18 @@ for (const [tier, list] of Object.entries(MAP)) if (TIERS[tier]) for (const c of
 const PAYPAL_CUR = new Set('AUD BRL CAD CHF CZK DKK EUR GBP HKD HUF ILS JPY MXN NOK NZD PLN SEK SGD THB TWD USD'.split(' '));
 const NO_DECIMALS = new Set(['HUF', 'JPY', 'TWD', 'KRW']);
 
-// Promo codes: code -> percent off. COUPONS="CODE:10,OTHER:15" in the environment replaces the list.
+// Promo codes, as CODE:percent or CODE:percent:once, comma separated. "once" makes the code
+// work for a single certificate; a 100% code must be "once". COUPONS in the environment replaces the list.
 const COUPONS = {};
-for (const part of (process.env.COUPONS || '10OFF:10').split(',')) {
-  const [code, pct] = part.trim().toUpperCase().split(':');
-  if (/^[A-Z0-9]{3,20}$/.test(code || '') && +pct > 0 && +pct < 100) COUPONS[code] = +pct;
+for (const part of (process.env.COUPONS || '10OFF:10,LOREN:100:once').split(',')) {
+  const [code, pct, once] = part.trim().toUpperCase().split(':');
+  const ok = /^[A-Z0-9]{3,20}$/.test(code || '') && +pct > 0 && (+pct < 100 || (+pct === 100 && once === 'ONCE'));
+  if (ok) COUPONS[code] = { percent: +pct, once: once === 'ONCE' };
 }
-/** The percent a promo code takes off (0 when the code is unknown), and the code as stored. */
+/** What a promo code gives: its stored spelling, the percent off (0 when unknown) and whether it works only once. */
 function coupon(code) {
   const c = String(code || '').trim().toUpperCase();
-  return COUPONS[c] ? { code: c, percent: COUPONS[c] } : { code: '', percent: 0 };
+  return COUPONS[c] ? { code: c, ...COUPONS[c] } : { code: '', percent: 0, once: false };
 }
 
 /** The price for a visitor from this two-letter country code (USD 19 when unknown), less a promo percent. */

@@ -154,6 +154,8 @@ app.post('/api/checkout', express.json({ limit: '4kb' }), async (req, res) => {
     if (!cert.verify(order, 'order')) throw new Error('Invalid order.');
     const back = /^\/[a-z\-\/]{0,40}$/.test((req.body || {}).back || '') ? req.body.back : '/create';
     const cp = coupon((req.body || {}).coupon), p = priceFor(country(req), PROVIDER, cp.percent);
+    // a 100% code skips the payment provider: the download itself checks and uses up the code
+    if (cp.percent === 100) return res.json({ free: 'free=' + cp.code + '&k=' + seal(order) });
     let r, url;
     if (PROVIDER === 'paypal') {
       r = await paypal('/v2/checkout/orders', { method: 'POST', body: JSON.stringify({
@@ -262,6 +264,13 @@ app.get('/download', async (req, res) => {
     let order;
     if (req.query.pp && PROVIDER === 'paypal' && CHECKOUT) order = await paidPaypal(String(req.query.pp), req.query.k ? unseal(req.query.k) : String(req.query.o || ''));
     else if (req.query.pay && PROVIDER === 'dodo' && CHECKOUT) order = await paidOrder(String(req.query.pay));
+    else if (req.query.free) {
+      const cp = coupon(req.query.free);
+      order = unseal(req.query.k);
+      if (cp.percent !== 100 || !cert.verify(order, 'order')) throw new Error('Invalid code.');
+      // a one-time code belongs to the first certificate it is used for (that one can be downloaded again)
+      if (!(await registry.claim('coupon-' + cp.code, orderHash(order)))) throw new Error('This code has already been used.');
+    }
     else if (req.query.demo && DEMO) order = String(req.query.demo);
     else throw new Error(CHECKOUT ? 'Missing payment reference.' : 'Checkout is not configured.');
     const request = cert.verify(order, 'order');

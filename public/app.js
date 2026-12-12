@@ -104,7 +104,7 @@ $('f').addEventListener('submit', async e => {
       buy.disabled = true;
       try { localStorage.setItem('order', j.order); } catch (e) {}
       fetch('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ order: j.order, back: location.pathname, coupon: couponCode }) })
-        .then(r => r.json()).then(c => { if (!c.url) throw new Error(); location.href = c.url; })
+        .then(r => r.json()).then(c => { if (c.free) return goDownload(c.free); if (!c.url) throw new Error(); location.href = c.url; })
         .catch(() => { buy.disabled = false; alert(T.err_checkout); });
     };
     // promo code row
