@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Birth Snowflake — the snowflake of the moment you were born</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">One of one</div>
+    <h1>The snowflake of the moment you were born</h1>
+    <p>No two snowflakes are alike because no two paths through the sky are alike. We take the real weather above your birthplace at the hour you arrived and grow the crystal it would have made.</p>
+  </header>
+
+  <div class="grid">
+    <form id="f" autocomplete="off">
+      <label for="name">Name on the certificate</label>
+      <input id="name" maxlength="40" required>
+      <div class="row">
+        <div><label for="date">Date of birth</label><input id="date" type="date" min="1940-01-01" required></div>
+        <div><label for="hour">Time of birth</label><select id="hour"><option value="">I don't know</option></select></div>
+      </div>
+      <label for="place">City of birth</label>
+      <input id="place" placeholder="Start typing a city…" required>
+      <ul class="places" id="places"></ul>
+      <button class="btn" id="go">Grow my snowflake</button>
+      <p class="error" id="err" role="alert"></p>
+      <p class="note">We don't keep any of this. The details are used once to look up the weather, and live only inside the QR code on your print.</p>
+    </form>
+
+    <div class="result" id="out"><p class="muted">Your snowflake will appear here.<br>The preview is free.</p></div>
+  </div>
+
+  <section class="how">
+    <div><h3>Temperature shapes it</h3><p>Near −15 °C crystals grow into branching stars; a few degrees warmer or colder they become plates or prisms.</p></div>
+    <div><h3>Humidity decorates it</h3><p>Dry air makes plain, solid crystals. Moist air drives the fern-like side branches.</p></div>
+    <div><h3>Change makes it unique</h3><p>Each hour of weather after birth adds a new band of growth, so the day is written into the arms.</p></div>
+    <div><h3>Born somewhere warm?</h3><p>There is always freezing air overhead. We grow your crystal at the height where your sky reached it — which is where most rain begins as snow.</p></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+for (let h = 0; h < 24; h++) $('hour').add(new Option(`${String(h).padStart(2,'0')}:00 – ${String(h).padStart(2,'0')}:59`, h));
+const d = new Date(Date.now() - 8 * 864e5); $('date').max = d.toISOString().slice(0, 10);
+let place = null, timer, price = 19, demo = true;
+fetch('/api/config').then(r => r.json()).then(c => { price = c.price; demo = c.demo; });
+
+$('place').addEventListener('input', () => {
+  place = null; clearTimeout(timer);
+  const q = $('place').value.trim();
+  if (q.length < 2) { $('places').replaceChildren(); return; }
+  timer = setTimeout(async () => {
+    const list = await fetch('/api/places?q=' + encodeURIComponent(q)).then(r => r.json()).catch(() => []);
+    $('places').replaceChildren(...(Array.isArray(list) ? list : []).map(p => {
+      const li = document.createElement('li'), b = document.createElement('button');
+      b.type = 'button'; b.textContent = p.label;
+      b.onclick = () => { place = p; $('place').value = p.label; $('places').replaceChildren(); };
+      li.append(b); return li;
+    }));
+  }, 250);
+});
+
+$('f').addEventListener('submit', async e => {
+  e.preventDefault(); $('err').textContent = '';
+  if (!place) { $('err').textContent = 'Please choose your city from the list.'; return; }
+  $('go').disabled = true;
+  $('out').innerHTML = '<div class="spin"></div><p class="muted">Reading the sky and growing your crystal…<br>this takes about fifteen seconds.</p>';
+  try {
+    const short = [place.name, place.country].filter(Boolean).join(', ');
+    const r = await fetch('/api/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: $('name').value, date: $('date').value, hour: $('hour').value, label: short, lat: place.lat, lon: place.lon }) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error);
+    const s = j.info.summary, g = j.info.ground;
+    $('out').innerHTML = `<img alt="Preview of your snowflake certificate"><ul class="facts">
+      <li><b>${j.info.type}</b></li><li>No. <b>${j.info.id}</b></li><li>grew at <b>${s.cloudTemp} °C</b>, ${s.altitudeKm} km up</li>
+      <li>on the ground: <b>${g.T} °C</b>, ${g.RH}% humidity</li></ul>
+      <button class="btn" id="buy" style="max-width:420px">Get the print-ready file — $${price}</button>
+      <p class="note">${demo ? 'Demo mode: checkout is not connected, so the download is free.' : 'Secure checkout by Stripe.'} 5400 × 7200 px, prints up to 18 × 24 in at 300 dpi.</p>`;
+    $('out').querySelector('img').src = j.image;
+    $('buy').onclick = async () => {
+      $('buy').disabled = true;
+      const c = await fetch('/api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ order: j.order }) }).then(r => r.json());
+      if (c.url) location.href = c.url; else { $('buy').disabled = false; alert(c.error || 'Checkout failed'); }
+    };
+  } catch (err) {
+    $('out').innerHTML = '<p class="muted">Your snowflake will appear here.</p>'; $('err').textContent = err.message || 'Something went wrong.';
+  } finally { $('go').disabled = false; }
+});
+</script>
+</body>
+</html>

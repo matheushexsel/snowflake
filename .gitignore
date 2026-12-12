@@ -1,0 +1,5 @@
+node_modules
+.cert-secret
+data/
+tmp/
+samples/*_hd.png
