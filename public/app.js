@@ -79,7 +79,14 @@ $('f').addEventListener('submit', async e => {
   e.preventDefault(); $('err').textContent = '';
   if (!place) { $('err').textContent = T.err_city; return; }
   $('go').disabled = true;
-  $('out').replaceChildren(el('div', null, 'spin'), el('p', T.out_wait, 'muted'));
+  const bar = el('div', null, 'bar'), fill = el('i'), pctEl = el('p', '0%', 'pct');
+  bar.append(fill); bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100');
+  let shown = 0;
+  const progress = p => { if (p <= shown) return; shown = p; fill.style.width = p + '%'; pctEl.textContent = p + '%'; bar.setAttribute('aria-valuenow', p); };
+  $('out').replaceChildren(el('div', null, 'spin'), bar, pctEl, el('p', T.out_wait, 'muted'));
+  // some crystals report little while they are built: keep the bar moving slowly so it never looks frozen
+  const creep = setInterval(() => { if (!bar.isConnected) return clearInterval(creep); if (shown < 85) progress(shown + 1); }, 1500);
+  try { $('out').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}   // on a phone the form fills the screen
   try {
     const short = [place.name, place.country].filter(Boolean).join(', ');
     // the same request id is sent again if the connection drops, so the server carries on
@@ -90,7 +97,18 @@ $('f').addEventListener('submit', async e => {
     for (let attempt = 0; ; attempt++) {
       try {
         const r = await fetch('/api/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
-        j = await r.json(); break;
+        // the reply streams whitespace while the crystal grows: each space is one percent done
+        if (r.body && r.body.getReader) {
+          const rd = r.body.getReader(), dec = new TextDecoder(); let txt = '', pct = 0, started = false;
+          for (;;) {
+            const { done, value } = await rd.read(); if (done) break;
+            const part = dec.decode(value, { stream: true });
+            if (!started) { for (const ch of part) { if (ch === ' ') pct++; else if (ch !== '\n') { started = true; break; } } progress(started ? 100 : pct); }
+            txt += part;
+          }
+          j = JSON.parse(txt);
+        } else j = await r.json();
+        break;
       } catch (netErr) {
         if (attempt >= 5) throw new Error(T.err_generic);
         await new Promise(ok => setTimeout(ok, 2500));

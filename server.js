@@ -46,7 +46,9 @@ function run(data) {
       queued = null; running++;
       worker = new Worker(path.join(__dirname, 'src/worker.js'), { workerData: data });
       const done = fn => v => { if (settled) return; settled = true; next(); fn(v); };
-      worker.once('message', done(m => m.ok ? resolve({ png: m.png && Buffer.from(m.png), preview: m.preview && Buffer.from(m.preview), info: m.info }) : reject(new Error(m.error))));
+      worker.on('message', m => { if (m && m.progress !== undefined && !('ok' in m)) promise.progress = m.progress; });
+      worker.on('message', m => { if (m && 'ok' in m) finish(m); });
+      const finish = done(m => m.ok ? resolve({ png: m.png && Buffer.from(m.png), preview: m.preview && Buffer.from(m.preview), info: m.info }) : reject(new Error(m.error)));
       worker.once('error', done(reject));
       worker.once('exit', done(() => reject(new Error('Render stopped.'))));
     };
@@ -231,8 +233,12 @@ app.post('/api/preview', (req, res) => {
     }
   } catch (e) { return res.status(400).json({ error: e.message, code: e.code }); }
   res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
-  res.write(' ');
-  const beat = setInterval(() => res.write(' '), 4000);
+  // While the crystal grows the reply is only whitespace, which keeps the connection alive and
+  // leaves the body valid JSON: a newline is a heartbeat, and each space is one percent done.
+  let sent = 0;
+  const pulse = () => { const p = Math.min(99, job.work.progress || 0); res.write(p > sent ? ' '.repeat(p - sent) : '\n'); sent = Math.max(sent, p); };
+  pulse();
+  const beat = setInterval(pulse, 1000);
   let open = true; job.watchers++;
   const leave = () => {
     if (!open) return; open = false; clearInterval(beat); job.watchers--;
