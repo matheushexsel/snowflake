@@ -23,7 +23,12 @@ const PROVIDER = require('./src/provider');
 const PAYPAL_ID = process.env.PAYPAL_CLIENT_ID || '', PAYPAL_SECRET = process.env.PAYPAL_CLIENT_SECRET || '';
 const PAYPAL_ENV = process.env.PAYPAL_ENV === 'live' ? 'live' : 'sandbox';
 const PAYPAL_API = (process.env.PAYPAL_API_BASE || (PAYPAL_ENV === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com')).replace(/\/$/, '');
-const CHECKOUT = PROVIDER === 'paypal' ? !!(PAYPAL_ID && PAYPAL_SECRET) : !!DODO_KEY;
+// Mercado Pago (Checkout Pro). When its access token is set, buyers in Brazil pay there (card or Pix).
+const MP_TOKEN = process.env.MERCADOPAGO_ACCESS_TOKEN || '';
+const MP_API = (process.env.MERCADOPAGO_API_BASE || 'https://api.mercadopago.com').replace(/\/$/, '');
+const mp = (path, init = {}) => fetch(MP_API + path, { ...init, headers: { Authorization: `Bearer ${MP_TOKEN}`, 'content-type': 'application/json', ...(init.headers || {}) } });
+const BASE_CHECKOUT = PROVIDER === 'paypal' ? !!(PAYPAL_ID && PAYPAL_SECRET) : !!DODO_KEY;
+const CHECKOUT = BASE_CHECKOUT || !!MP_TOKEN;
 const DEMO = !CHECKOUT && !PRODUCTION;
 // Serverless instances are short-lived and share nothing, so nothing is held between
 // requests there: the print file is grown again after payment.
@@ -107,11 +112,14 @@ app.get('/sitemap.xml', (_q, res) => {
 });
 
 const country = req => String(req.headers['x-vercel-ip-country'] || '').slice(0, 2);
+// which checkout this visitor gets
+const providerOf = req => (MP_TOKEN && country(req).toUpperCase() === 'BR' ? 'mp' : PROVIDER);
+const canPay = req => (providerOf(req) === 'mp' ? true : BASE_CHECKOUT);
 const dodo = (path, init = {}) => fetch(DODO_API + path, { ...init, headers: { Authorization: `Bearer ${DODO_KEY}`, 'content-type': 'application/json' } });
 
 app.get('/api/config', (req, res) => {
-  const cp = coupon(req.query.coupon), p = priceFor(country(req), PROVIDER, cp.percent);
-  res.set('Cache-Control', 'private, no-store').json({ price: { amount: p.amount, currency: p.currency, full: p.full }, coupon: cp, demo: DEMO, checkout: CHECKOUT, provider: PROVIDER });
+  const cp = coupon(req.query.coupon), p = priceFor(country(req), providerOf(req), cp.percent);
+  res.set('Cache-Control', 'private, no-store').json({ price: { amount: p.amount, currency: p.currency, full: p.full }, coupon: cp, demo: DEMO, checkout: canPay(req), provider: providerOf(req) });
 });
 
 // PayPal API calls carry a short-lived access token, fetched with the app's credentials.
@@ -149,15 +157,28 @@ const orderHash = order => require('crypto').createHash('sha256').update(order).
 // payment's metadata at Dodo, as a hash at PayPal), so nothing has to be stored on our side.
 app.post('/api/checkout', express.json({ limit: '4kb' }), async (req, res) => {
   try {
-    if (!CHECKOUT) throw new Error('Checkout is not configured.');
+    const PROV = providerOf(req);
+    if (!canPay(req)) throw new Error('Checkout is not configured.');
     const order = String((req.body || {}).order || '');
     if (!cert.verify(order, 'order')) throw new Error('Invalid order.');
     const back = /^\/[a-z\-\/]{0,40}$/.test((req.body || {}).back || '') ? req.body.back : '/create';
-    const cp = coupon((req.body || {}).coupon), p = priceFor(country(req), PROVIDER, cp.percent);
+    const cp = coupon((req.body || {}).coupon), p = priceFor(country(req), PROV, cp.percent);
     // a 100% code skips the payment provider: the download itself checks and uses up the code
     if (cp.percent === 100) return res.json({ free: 'free=' + cp.code + '&k=' + seal(order) });
     let r, url;
-    if (PROVIDER === 'paypal') {
+    if (PROV === 'mp') {
+      const ret = BASE_URL + back + '?paid=mp&k=' + seal(order);
+      r = await mp('/checkout/preferences', { method: 'POST', body: JSON.stringify({
+        items: [{ title: SITE + ' snowflake certificate', quantity: 1, currency_id: p.currency, unit_price: p.amount }],
+        external_reference: orderHash(order),
+        back_urls: { success: ret, pending: ret, failure: BASE_URL + back },
+        auto_return: 'approved', statement_descriptor: 'BORNFLAKE',
+        payment_methods: { excluded_payment_types: [{ id: 'ticket' }], installments: 1 },   // no boleto: it takes days to clear
+      }) });
+      const j = await r.json().catch(() => ({}));
+      url = j.init_point;
+      if (!r.ok || !url) console.error('checkout failed', r.status, j.error || '', j.message || '');
+    } else if (PROV === 'paypal') {
       r = await paypal('/v2/checkout/orders', { method: 'POST', body: JSON.stringify({
         intent: 'CAPTURE',
         purchase_units: [{ custom_id: orderHash(order), description: SITE + ' snowflake certificate', amount: { currency_code: p.currency, value: p.value } }],
@@ -239,6 +260,17 @@ async function paidPaypal(id, order) {
   return order;
 }
 
+// Confirms with Mercado Pago that this payment is approved and was opened for this exact order token.
+async function paidMp(id, order) {
+  if (!/^\d{5,20}$/.test(id)) throw new Error('Invalid payment reference.');
+  const r = await mp('/v1/payments/' + id), t = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error('Payment could not be confirmed.');
+  if (t.external_reference !== orderHash(order)) throw new Error('This payment was for a different order.');
+  if (t.status === 'pending' || t.status === 'in_process' || t.status === 'authorized') throw new Error('Payment is still pending at Mercado Pago. Open this page again once it is approved.');
+  if (t.status !== 'approved') throw new Error(t.status === 'refunded' || t.status === 'charged_back' ? 'This payment was refunded.' : 'Payment not completed.');
+  return order;
+}
+
 // Confirms with Dodo Payments that a payment succeeded, and returns the order it paid for.
 // The order token was put in the payment's metadata when the checkout was opened.
 async function paidOrder(pay) {
@@ -262,8 +294,9 @@ async function paidOrder(pay) {
 app.get('/download', async (req, res) => {
   try {
     let order;
-    if (req.query.pp && PROVIDER === 'paypal' && CHECKOUT) order = await paidPaypal(String(req.query.pp), req.query.k ? unseal(req.query.k) : String(req.query.o || ''));
-    else if (req.query.pay && PROVIDER === 'dodo' && CHECKOUT) order = await paidOrder(String(req.query.pay));
+    if (req.query.mp && MP_TOKEN) order = await paidMp(String(req.query.mp), unseal(req.query.k));
+    else if (req.query.pp && PROVIDER === 'paypal' && BASE_CHECKOUT) order = await paidPaypal(String(req.query.pp), req.query.k ? unseal(req.query.k) : String(req.query.o || ''));
+    else if (req.query.pay && PROVIDER === 'dodo' && BASE_CHECKOUT) order = await paidOrder(String(req.query.pay));
     else if (req.query.free) {
       const cp = coupon(req.query.free);
       order = unseal(req.query.k);
@@ -312,5 +345,5 @@ app.get('/v/:token/flake.png', async (req, res) => {
 });
 
 if (require.main === module)
-  app.listen(PORT, () => console.log(`Birth Snowflake on ${BASE_URL}  (${CHECKOUT ? (PROVIDER === 'paypal' ? 'PayPal ' + PAYPAL_ENV : 'Dodo Payments ' + DODO_ENV) : DEMO ? 'DEMO checkout: no payment taken' : 'checkout NOT configured'}; registry: ${registry.backend})`));
+  app.listen(PORT, () => console.log(`Birth Snowflake on ${BASE_URL}  (${CHECKOUT ? (PROVIDER === 'paypal' ? 'PayPal ' + PAYPAL_ENV : 'Dodo Payments ' + DODO_ENV) + (MP_TOKEN ? ' + Mercado Pago for Brazil' : '') : DEMO ? 'DEMO checkout: no payment taken' : 'checkout NOT configured'}; registry: ${registry.backend})`));
 module.exports = app;
