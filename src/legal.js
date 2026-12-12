@@ -246,4 +246,17 @@ if (require('./provider') === 'paypal') for (const [lang, L] of Object.entries(L
   for (const pg of ['terms', 'privacy', 'refunds']) for (const sec of L[pg].sections) sec[1] = sec[1].replace(/\b(pela|da|a|A|la|de la) Dodo Payments/g, (_, w) => ({ pela: 'pelo', da: 'do', a: 'o', A: 'O' }[w] || w) + ' PayPal').replace(/Dodo Payments/g, 'PayPal');
 }
 
+// Mercado Pago handles buyers in Brazil when it is configured; the payment paragraphs say so.
+const MERCADOPAGO = {
+ "en": " Buyers in Brazil pay through Mercado Pago instead (card or Pix), which processes the payment and collects the buyer's details under its own terms and privacy policy.",
+ "pt": " Compradores no Brasil pagam pelo Mercado Pago (cartão ou Pix), que processa o pagamento e coleta os dados do comprador segundo os termos e a política de privacidade dele.",
+ "es": " Los compradores de Brasil pagan a través de Mercado Pago (tarjeta o Pix), que procesa el pago y recoge los datos del comprador según sus propios términos y política de privacidad.",
+ "fr": " Les acheteurs au Brésil paient via Mercado Pago (carte ou Pix), qui traite le paiement et collecte les données de l'acheteur selon ses propres conditions et sa politique de confidentialité.",
+ "de": " Käufer in Brasilien zahlen stattdessen über Mercado Pago (Karte oder Pix). Mercado Pago wickelt die Zahlung ab und erhebt die Käuferdaten nach seinen eigenen Bedingungen und seiner Datenschutzerklärung.",
+ "it": " Gli acquirenti in Brasile pagano tramite Mercado Pago (carta o Pix), che elabora il pagamento e raccoglie i dati dell'acquirente secondo le proprie condizioni e la propria informativa sulla privacy."
+};
+if (process.env.MERCADOPAGO_ACCESS_TOKEN) for (const [lang, L] of Object.entries(LEGAL)) {
+  L.terms.sections[2][1] += MERCADOPAGO[lang]; L.privacy.sections[4][1] += MERCADOPAGO[lang];
+}
+
 module.exports = { LEGAL, LEGAL_PAGES: ['terms', 'privacy', 'refunds'] };

@@ -67,6 +67,7 @@ real weather record, on a print-ready certificate with a verifiable QR code.
 | `DODO_ENV` | `live` (default) or `test`: which Dodo Payments mode the key belongs to. |
 | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` | PayPal REST app credentials. When both are set, PayPal is the checkout instead of Dodo Payments. |
 | `PAYPAL_ENV` | `sandbox` (default) or `live`: which PayPal environment the credentials belong to. |
+| `MERCADOPAGO_ACCESS_TOKEN` | Mercado Pago access token. When set, visitors from Brazil pay through Mercado Pago Checkout Pro (card or Pix, BRL) and everyone else through the main checkout. |
 | `PAYMENTS` | Optional: `paypal` or `dodo` to force one checkout when both are configured. |
 | `COUPONS` | Optional promo codes as `CODE:percent` or `CODE:percent:once`, comma separated. Default `10OFF:10,LOREN:100:once`. A `once` code works for one certificate only (recorded in the registry); a 100% code must be `once` and skips the payment provider. With Dodo Payments a discount with the same code must exist there. |
 | `BLOB_READ_WRITE_TOKEN` | Set automatically when a Vercel Blob store is connected; the registry then lives there. |

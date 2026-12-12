@@ -63,6 +63,7 @@ function coupon(code) {
 function priceFor(country, provider, percent = 0) {
   let t = TIERS[BY_COUNTRY[String(country || '').toUpperCase()] || 'USD19'];
   if (provider === 'paypal' && !PAYPAL_CUR.has(t.currency)) t = TIERS.USD19;
+  if (provider === 'mp') t = TIERS.BRL;   // Mercado Pago (Brazil) settles in reais only
   const whole = NO_DECIMALS.has(t.currency);
   const amount = percent ? (whole ? Math.round(t.amount * (100 - percent) / 100) : Math.round(t.amount * (100 - percent)) / 100) : t.amount;
   return { productId: t.id, currency: t.currency, amount, full: t.amount, value: whole ? String(amount) : amount.toFixed(2) };

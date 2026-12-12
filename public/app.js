@@ -25,7 +25,12 @@ const goDownload = q => {
   if ($('out')) { $('out').replaceChildren(h, a); $('out').scrollIntoView({ block: 'center' }); }
   setTimeout(() => { location.href = '/download?' + q; }, 600);
 };
-if (back.get('payment_id')) {          // Dodo Payments
+if (back.get('paid') === 'mp' && (back.get('payment_id') || back.get('collection_id'))) {   // Mercado Pago
+  history.replaceState(null, '', location.pathname);
+  const st = back.get('status') || back.get('collection_status'), id = back.get('payment_id') || back.get('collection_id');
+  if (back.get('k') && /^\d+$/.test(id) && st !== 'rejected' && st !== 'null') goDownload('mp=' + id + '&k=' + encodeURIComponent(back.get('k')));
+  else if ($('err')) $('err').textContent = T.err_checkout;
+} else if (back.get('payment_id')) {          // Dodo Payments
   history.replaceState(null, '', location.pathname);
   if (back.get('status') === 'succeeded') goDownload('pay=' + encodeURIComponent(back.get('payment_id')));
   else if ($('err')) $('err').textContent = T.err_checkout;
@@ -38,12 +43,12 @@ if (back.get('payment_id')) {          // Dodo Payments
   else if ($('err')) $('err').textContent = T.err_checkout;
 }
 // A promo code can arrive in the link (?coupon=CODE or ?cupom=CODE) or be typed next to the buy button.
-let couponCode = '', couponPct = 0;
+let couponCode = '', couponPct = 0, provider = '';
 try { couponCode = (back.get('coupon') || back.get('cupom') || localStorage.getItem('coupon') || '').trim().toUpperCase().slice(0, 20); } catch (e) {}
 const money = (cur, v) => { try { return new Intl.NumberFormat(document.documentElement.lang || 'en', { style: 'currency', currency: cur, maximumFractionDigits: v % 1 ? 2 : 0 }).format(v); } catch (e) { return cur + ' ' + v; } };
 function loadPrice(code) {
   return fetch('/api/config' + (code ? '?coupon=' + encodeURIComponent(code) : '')).then(r => r.json()).then(c => {
-    demo = c.demo; checkout = c.checkout;
+    demo = c.demo; checkout = c.checkout; provider = c.provider;
     couponCode = c.coupon.code; couponPct = c.coupon.percent;
     try { couponCode ? localStorage.setItem('coupon', couponCode) : localStorage.removeItem('coupon'); } catch (e) {}
     priceLabel = money(c.price.currency, c.price.amount);
@@ -118,7 +123,7 @@ $('f').addEventListener('submit', async e => {
     cBtn.onclick = apply; cIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); apply(); } });
     const fin = el('a', T.buy_final, 'note'); fin.href = T.refunds_url; fin.style.display = 'block';
     track('preview_created', { type: j.info.type });
-    $('out').replaceChildren(img, facts, cRow, cMsg, buy, el('p', demo ? T.buy_demo : T.buy_note, 'note'), fin);
+    $('out').replaceChildren(img, facts, cRow, cMsg, buy, el('p', demo ? T.buy_demo : (provider === 'mp' ? T.buy_note.replace(/Dodo Payments|PayPal/, 'Mercado Pago') : T.buy_note), 'note'), fin);
   } catch (err) {
     $('out').replaceChildren(el('p', T.out_empty, 'muted')); $('err').textContent = err.message || T.err_generic;
   } finally { $('go').disabled = false; }
