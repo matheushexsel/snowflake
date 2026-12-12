@@ -1,0 +1,77 @@
+// Home page behaviour: city search, free preview, Paddle checkout. Text comes from window.T (the page's language).
+const $ = id => document.getElementById(id), T = window.T;
+const tr = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]);
+for (let h = 0; h < 24; h++) { const p = String(h).padStart(2, '0'); $('hour').add(new Option(p + ':00 - ' + p + ':59', h)); }
+$('date').max = new Date(Date.now() - 8 * 864e5).toISOString().slice(0, 10);
+let place = null, timer, priceLabel = '$19', demo = true, paddle = null;
+const showPrice = () => document.querySelectorAll('.price').forEach(el => { el.textContent = priceLabel; });
+
+// remember a language picked in the footer, so the home address keeps it
+document.querySelectorAll('[data-lang]').forEach(a => a.addEventListener('click', () => {
+  document.cookie = 'lang=' + a.dataset.lang + ';path=/;max-age=31536000;samesite=lax';
+}));
+
+// After payment Paddle tells the page, and the page asks our server for the print file.
+// The server confirms the payment with Paddle itself before it renders anything.
+function paid(txn) {
+  try { Paddle.Checkout.close(); } catch {}
+  const p = document.createElement('p'); p.className = 'note'; p.textContent = T.paid; $('out').append(p);
+  location.href = '/download?txn=' + encodeURIComponent(txn);
+}
+fetch('/api/config').then(r => r.json()).then(c => {
+  priceLabel = '$' + c.price; demo = c.demo; paddle = c.paddle; showPrice();
+  if (!paddle) return;
+  const sc = document.createElement('script'); sc.src = 'https://cdn.paddle.com/paddle/v2/paddle.js';
+  sc.onload = () => {
+    if (paddle.env === 'sandbox') Paddle.Environment.set('sandbox');
+    Paddle.Initialize({ token: paddle.token, eventCallback: ev => { if (ev.name === 'checkout.completed' && ev.data && ev.data.transaction_id) paid(ev.data.transaction_id); } });
+    // show the buyer's local price (Paddle picks country and currency)
+    Paddle.PricePreview({ items: [{ priceId: paddle.priceId, quantity: 1 }] }).then(r => {
+      const t = r.data.details.lineItems[0].formattedTotals.total;
+      if (t) { priceLabel = t; showPrice(); }
+    }).catch(() => {});
+  };
+  document.head.append(sc);
+}).catch(() => {});
+
+$('place').addEventListener('input', () => {
+  place = null; clearTimeout(timer);
+  const q = $('place').value.trim();
+  if (q.length < 2) { $('places').replaceChildren(); return; }
+  timer = setTimeout(async () => {
+    const list = await fetch('/api/places?q=' + encodeURIComponent(q)).then(r => r.json()).catch(() => []);
+    $('places').replaceChildren(...(Array.isArray(list) ? list : []).map(p => {
+      const li = document.createElement('li'), b = document.createElement('button');
+      b.type = 'button'; b.textContent = p.label;
+      b.onclick = () => { place = p; $('place').value = p.label; $('places').replaceChildren(); };
+      li.append(b); return li;
+    }));
+  }, 250);
+});
+
+const el = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
+$('f').addEventListener('submit', async e => {
+  e.preventDefault(); $('err').textContent = '';
+  if (!place) { $('err').textContent = T.err_city; return; }
+  $('go').disabled = true;
+  $('out').replaceChildren(el('div', null, 'spin'), el('p', T.out_wait, 'muted'));
+  try {
+    const short = [place.name, place.country].filter(Boolean).join(', ');
+    const r = await fetch('/api/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: $('name').value, date: $('date').value, hour: $('hour').value, label: short, lat: place.lat, lon: place.lon }) });
+    const j = await r.json(); if (!r.ok) throw new Error(T['err_' + j.code] || j.error || T.err_generic);
+    const s = j.info.summary, g = j.info.ground;
+    const img = el('img'); img.alt = T.out_alt; img.src = j.image;
+    const facts = el('ul', null, 'facts');
+    facts.append(el('li', j.info.type), el('li', T.fact_no + ' ' + j.info.id), el('li', tr(T.fact_grew, { t: s.cloudTemp, km: s.altitudeKm })), el('li', tr(T.fact_ground, { t: g.T, rh: g.RH })));
+    const buy = el('button', T.buy + ': ', 'btn'); buy.id = 'buy'; buy.style.maxWidth = '420px'; buy.append(el('span', priceLabel, 'price'));
+    buy.onclick = () => {
+      if (demo) { location.href = '/download?demo=' + encodeURIComponent(j.order); return; }
+      if (!paddle || !window.Paddle) { alert(T.err_checkout); return; }
+      Paddle.Checkout.open({ items: [{ priceId: paddle.priceId, quantity: 1 }], customData: { order: j.order } });
+    };
+    $('out').replaceChildren(img, facts, buy, el('p', demo ? T.buy_demo : T.buy_note, 'note'));
+  } catch (err) {
+    $('out').replaceChildren(el('p', T.out_empty, 'muted')); $('err').textContent = err.message || T.err_generic;
+  } finally { $('go').disabled = false; }
+});

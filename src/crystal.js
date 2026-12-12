@@ -14,7 +14,7 @@
 //
 // Births where it wasn't snowing: every place on Earth has freezing air above
 // it. We lift the birth-hour air to the height where its cloud layer sits
-// above the freezing level and grow the crystal there — which is how most
+// above the freezing level and grow the crystal there: which is how most
 // rain actually begins, even in the tropics.
 
 const crypto = require('crypto');
@@ -78,10 +78,10 @@ function designCrystal(hours, identity) {
   // rho: vapour density of the air the crystal grows in (fixed for the whole fall)
   const rho = clamp(0.47 + 0.09 * meanSat + 0.02 * (rand() - 0.5), 0.46, 0.58);
 
-  // Gravner–Griffeath parameters per growth stage.
-  //  beta  – how hard it is for ice to attach at a tip or flat face: high → faceted plates, low → dendrites
-  //  alpha/theta – "knife-edge" attachment in concave corners: high → filled sectors
-  //  kappa – fraction of vapour freezing directly; mu – melting back to vapour (smooths, slows)
+  // Gravner-Griffeath parameters per growth stage.
+  //  beta  - how hard it is for ice to attach at a tip or flat face: high → faceted plates, low → dendrites
+  //  alpha/theta - "knife-edge" attachment in concave corners: high → filled sectors
+  //  kappa - fraction of vapour freezing directly; mu - melting back to vapour (smooths, slows)
   const SUB = 2; // turbulence steps per hour of weather
   const stages = [];
   conds.forEach((c, i) => {
@@ -157,7 +157,7 @@ function designCrystal(hours, identity) {
   };
 }
 
-/** Name the crystal from what actually grew (Magono–Lee style classes). */
+/** Name the crystal from what actually grew (Magono-Lee style classes). */
 function classify(sim, design) {
   const { R, W, frozenAt, radius } = sim;
   if (sim.type) return { type: sim.type, fill: 1 }; // columnar forms name themselves

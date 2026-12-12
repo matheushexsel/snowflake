@@ -1,4 +1,4 @@
-// Snow-crystal growth: Gravner–Griffeath mesoscopic model (native/gg.c → native/gg.wasm).
+// Snow-crystal growth: Gravner-Griffeath mesoscopic model (native/gg.c → native/gg.wasm).
 // The growth parameters change stage by stage as the crystal grows outward, the way a
 // real crystal's shape records the changing air it falls through.
 const fs = require('fs');

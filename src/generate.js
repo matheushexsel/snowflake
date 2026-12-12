@@ -11,7 +11,7 @@ const { prepare, renderFlake } = require('./render');
 const { composePoster, tintFor, PRINT_WIDTH } = require('./poster');
 const cert = require('./cert');
 
-const GRID_R = +(process.env.GRID_R || 800);     // simulation resolution — fixed, so preview and print are the same crystal
+const GRID_R = +(process.env.GRID_R || 800);     // simulation resolution: fixed, so preview and print are the same crystal
 const GRID_FILL = 0.8;
 
 async function describe(request) {
@@ -44,10 +44,10 @@ async function describe(request) {
 async function generate(request, opt) {
   const { prep, design, info, view } = await describe(request);
   const tint = tintFor(design.summary.cloudTemp);
-  const verifyUrl = `${opt.baseUrl}/v/${cert.sign(request)}`;
+  const verifyUrl = opt.verifyUrl || `${opt.baseUrl}/v/${cert.sign(request)}`; // opt.verifyUrl: gallery examples only
   const make = hd => {
     const width = hd ? PRINT_WIDTH : 1080;
-    return composePoster({ flake: renderFlake(prep, Math.round(width * 0.80), tint, view), request, width, site: opt.site, verifyUrl, watermark: !hd });
+    return composePoster({ flake: renderFlake(prep, Math.round(width * 0.80), tint, view), request, width, site: opt.site, verifyUrl, watermark: !hd && !opt.clean });
   };
   // Growing the crystal is the slow part, so one run can produce both the preview and the print file.
   const out = { info };

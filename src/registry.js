@@ -1,4 +1,4 @@
-// Registry of issued crystals — the guarantee that no two are ever the same.
+// Registry of issued crystals: the guarantee that no two are ever the same.
 // It stores only a fingerprint (hash) of each crystal's shape and its
 // certificate number. No names, dates or places.
 //
