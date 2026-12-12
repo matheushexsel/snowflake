@@ -31,9 +31,22 @@ ${extra}</head>`;
 }
 
 // The site is a handful of short pages. Slugs are the same in every language.
-const PAGES = ['', 'create', 'examples', 'how-it-works', 'gift', 'faq'];
+const { LEGAL, LEGAL_PAGES } = require('./legal');
+const CONTACT = process.env.CONTACT_EMAIL || 'contact@bornflake.com';
+const PAGES = ['', 'create', 'examples', 'how-it-works', 'gift', 'faq', ...LEGAL_PAGES];
 const pathFor = (lang, page) => '/' + [lang === 'en' ? '' : lang, page].filter(Boolean).join('/');
 const pageUrl = (base, lang, page) => base + pathFor(lang, page);
+
+// Terms, privacy and refund pages share one plain layout.
+function legalPage(lang, name) {
+  const L = LEGAL[lang], d = L[name];
+  const mail = `<a href="mailto:${CONTACT}">${CONTACT}</a>`;
+  return { title: d.title, desc: d.desc, body: `
+  <section class="first legal">
+    <h1>${esc(d.title)}</h1><p class="muted">${esc(L.updated)}</p>
+    ${d.sections.map(([h, p]) => `<h2>${esc(h)}</h2><p>${esc(p).replace('{email}', mail)}</p>`).join('\n    ')}
+  </section>` };
+}
 
 const cache = new Map();
 function page(lang, base, name = '') {
@@ -119,7 +132,7 @@ function page(lang, base, name = '') {
     <div class="faq">${faq.map(f => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')}</div>
     ${cta}
   </section>` },
-  }[name];
+  }[name] || legalPage(lang, name);
   const title = name ? `${P.title} · Bornflake` : P.title;
 
   const alternates = LANGS.map(l => `<link rel="alternate" hreflang="${l}" href="${pageUrl(base, l, name)}">`).join('\n') +
@@ -144,6 +157,7 @@ ${ld.map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/<
   const nav = [['how-it-works', 'nav_how'], ['examples', 'nav_examples'], ['gift', 'nav_gift'], ['faq', 'nav_faq']]
     .map(([p, k]) => `<a href="${href(p)}"${p === name ? ' aria-current="page"' : ''}>${e(k)}</a>`).join('');
   const client = {}; for (const k of CLIENT_KEYS) client[k] = t[k];
+  client.buy_final = LEGAL[lang].buy_final; client.refunds_url = href('refunds');
   const html = `${head(t, lang, base, title, P.desc, seo)}
 <body>
 <nav class="top" aria-label="Bornflake">
@@ -155,6 +169,7 @@ ${ld.map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/<
 </main>
 <footer>
   <p><b>Bornflake</b> · ${e('foot')}</p>
+  <p class="legal-links">${LEGAL_PAGES.map(p => `<a href="${href(p)}"${p === name ? ' aria-current="page"' : ''}>${esc(LEGAL[lang].links[p])}</a>`).join(' · ')} · ${esc(LEGAL[lang].links.contact)}: <a href="mailto:${CONTACT}">${CONTACT}</a></p>
   <p class="langs">${e('foot_lang')}: ${LANGS.map(l => l === lang ? `<b>${NAMES[l]}</b>` : `<a href="${pathFor(l, name)}" hreflang="${l}" lang="${l}" data-lang="${l}">${NAMES[l]}</a>`).join(' · ')}</p>
 </footer>
 <script>window.T=${JSON.stringify(client).replace(/</g, '\\u003c')};</script>

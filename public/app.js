@@ -83,7 +83,8 @@ $('f').addEventListener('submit', async e => {
       if (!paddle || !window.Paddle) { alert(T.err_checkout); return; }
       Paddle.Checkout.open({ items: [{ priceId: paddle.priceId, quantity: 1 }], customData: { order: j.order } });
     };
-    $('out').replaceChildren(img, facts, buy, el('p', demo ? T.buy_demo : T.buy_note, 'note'));
+    const fin = el('a', T.buy_final, 'note'); fin.href = T.refunds_url; fin.style.display = 'block';
+    $('out').replaceChildren(img, facts, buy, el('p', demo ? T.buy_demo : T.buy_note, 'note'), fin);
   } catch (err) {
     $('out').replaceChildren(el('p', T.out_empty, 'muted')); $('err').textContent = err.message || T.err_generic;
   } finally { $('go').disabled = false; }
