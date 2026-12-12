@@ -68,6 +68,7 @@ real weather record, on a print-ready certificate with a verifiable QR code.
 | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` | PayPal REST app credentials. When both are set, PayPal is the checkout instead of Dodo Payments. |
 | `PAYPAL_ENV` | `sandbox` (default) or `live`: which PayPal environment the credentials belong to. |
 | `PAYMENTS` | Optional: `paypal` or `dodo` to force one checkout when both are configured. |
+| `COUPONS` | Optional promo codes as `CODE:percent` pairs, comma separated. Default `10OFF:10`. With Dodo Payments a discount with the same code must exist there. |
 | `BLOB_READ_WRITE_TOKEN` | Set automatically when a Vercel Blob store is connected; the registry then lives there. |
 | `BLOB_ACCESS` | `private` (default) or `public`: must match how the Blob store was created. |
 | `REGISTRY_FILE` | Registry file when no Blob store is connected. Default `data/issued.txt`. |
