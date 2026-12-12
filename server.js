@@ -7,23 +7,21 @@ const cert = require('./src/cert');
 const registry = require('./src/registry');
 const { LANGS, detect } = require('./src/i18n');
 const pages = require('./src/page');
+const { priceFor } = require('./src/prices');
 
 const PORT = process.env.PORT || 3000;
 const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 const SITE = process.env.SITE_NAME || new URL(BASE_URL).host;
-// Paddle Billing (merchant of record). Without an API key the site runs in demo mode
+// Dodo Payments (merchant of record). Without an API key the site runs in demo mode
 // (free downloads): except in production, where it refuses to hand out files.
-const PADDLE_KEY = process.env.PADDLE_API_KEY || '';
-const PADDLE_ENV = process.env.PADDLE_ENV === 'live' ? 'live' : 'sandbox';
-const PADDLE_API = process.env.PADDLE_API_BASE || (PADDLE_ENV === 'live' ? 'https://api.paddle.com' : 'https://sandbox-api.paddle.com');
-const PADDLE_TOKEN = process.env.PADDLE_CLIENT_TOKEN || '';
-const PADDLE_PRICE = process.env.PADDLE_PRICE_ID || '';
+const DODO_KEY = process.env.DODO_API_KEY || process.env.DODO_PAYMENTS_API_KEY || '';
+const DODO_ENV = process.env.DODO_ENV === 'test' ? 'test' : 'live';
+const DODO_API = (process.env.DODO_API_BASE || `https://${DODO_ENV}.dodopayments.com`).replace(/\/$/, '');
 const PRODUCTION = process.env.VERCEL_ENV === 'production' || process.env.NODE_ENV === 'production';
-const DEMO = !PADDLE_KEY && !PRODUCTION;
+const DEMO = !DODO_KEY && !PRODUCTION;
 // Serverless instances are short-lived and share nothing, so nothing is held between
 // requests there: the print file is grown again after payment.
 const SERVERLESS = !!process.env.VERCEL;
-const PRICE_CENTS = +(process.env.PRICE_CENTS || 1900);
 const MAX_JOBS = +(process.env.MAX_JOBS || 2);
 
 // --- render queue (each crystal is grown in its own thread) ---
@@ -102,7 +100,33 @@ app.get('/sitemap.xml', (_q, res) => {
     pages.PAGES.map(entry).join('') + '</urlset>\n');
 });
 
-app.get('/api/config', (_q, res) => res.json({ price: PRICE_CENTS / 100, demo: DEMO, paddle: PADDLE_KEY ? { token: PADDLE_TOKEN, priceId: PADDLE_PRICE, env: PADDLE_ENV } : null }));
+const country = req => String(req.headers['x-vercel-ip-country'] || '').slice(0, 2);
+const dodo = (path, init = {}) => fetch(DODO_API + path, { ...init, headers: { Authorization: `Bearer ${DODO_KEY}`, 'content-type': 'application/json' } });
+
+app.get('/api/config', (req, res) => {
+  const p = priceFor(country(req));
+  res.set('Cache-Control', 'private, no-store').json({ price: { amount: p.amount, currency: p.currency }, demo: DEMO, checkout: !!DODO_KEY });
+});
+
+// Opens a Dodo Payments checkout for one certificate. The signed order token rides in the
+// payment's metadata, so after payment we know which crystal was bought without storing anything.
+app.post('/api/checkout', express.json({ limit: '4kb' }), async (req, res) => {
+  try {
+    if (!DODO_KEY) throw new Error('Checkout is not configured.');
+    const order = String((req.body || {}).order || '');
+    if (!cert.verify(order, 'order')) throw new Error('Invalid order.');
+    const back = /^\/[a-z\-\/]{0,40}$/.test((req.body || {}).back || '') ? req.body.back : '/create';
+    const p = priceFor(country(req));
+    const r = await dodo('/checkouts', { method: 'POST', body: JSON.stringify({
+      product_cart: [{ product_id: p.productId, quantity: 1 }],
+      metadata: { order },
+      return_url: BASE_URL + back, cancel_url: BASE_URL + back,
+    }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.checkout_url) { console.error('checkout failed', r.status, j.code || ''); throw new Error('Checkout could not be opened.'); }
+    res.json({ url: j.checkout_url });
+  } catch (err) { res.status(400).json({ error: err.message }); }
+});
 
 app.get('/api/places', async (req, res) => {
   try { res.json(await searchPlaces(String(req.query.q || '').slice(0, 60))); }
@@ -145,33 +169,32 @@ app.post('/api/preview', (req, res) => {
   job.result.then(j => j, e => ({ error: e.message, code: e.code })).then(j => { if (open) { clearInterval(beat); res.end(JSON.stringify(j)); } });
 });
 
-// Confirms with Paddle that a transaction is paid, and returns the order it paid for.
-// The order token travels in the transaction's custom_data, set when the checkout opened.
-async function paidOrder(txn) {
-  if (!/^txn_[a-z0-9]{10,40}$/.test(txn)) throw new Error('Invalid payment reference.');
+// Confirms with Dodo Payments that a payment succeeded, and returns the order it paid for.
+// The order token was put in the payment's metadata when the checkout was opened.
+async function paidOrder(pay) {
+  if (!/^pay_[A-Za-z0-9_]{8,60}$/.test(pay)) throw new Error('Invalid payment reference.');
   for (let attempt = 0; ; attempt++) {
-    const r = await fetch(`${PADDLE_API}/transactions/${txn}`, { headers: { Authorization: `Bearer ${PADDLE_KEY}`, 'Paddle-Version': '1' } });
-    const j = await r.json().catch(() => ({}));
+    const r = await dodo('/payments/' + pay);
+    const t = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error('Payment could not be confirmed.');
-    const t = j.data || {};
-    if (t.status === 'paid' || t.status === 'completed') {
-      if (PADDLE_PRICE && !(t.items || []).some(i => i.price && i.price.id === PADDLE_PRICE)) throw new Error('This payment was for a different product.');
-      return t.custom_data && t.custom_data.order;
+    if (t.status === 'succeeded') {
+      if ((t.refunds || []).some(f => f.status === 'succeeded')) throw new Error('This payment was refunded.');
+      return t.metadata && t.metadata.order;
     }
-    // Paddle can take a few seconds to mark a just-finished checkout as paid
-    if (attempt >= 5 || !['draft', 'ready', 'billed'].includes(t.status)) throw new Error('Payment not completed.');
+    // a just-finished checkout can take a few seconds to settle
+    if (attempt >= 5 || !['processing', 'requires_capture', 'requires_confirmation'].includes(t.status)) throw new Error('Payment not completed.');
     await new Promise(ok => setTimeout(ok, 2000));
   }
 }
 
-// After payment the page sends the buyer here with Paddle's transaction id;
-// we confirm the payment with Paddle and render the print file.
+// After payment the page sends the buyer here with the payment id;
+// we confirm the payment with Dodo Payments and render the print file.
 app.get('/download', async (req, res) => {
   try {
     let order;
-    if (req.query.txn && PADDLE_KEY) order = await paidOrder(String(req.query.txn));
+    if (req.query.pay && DODO_KEY) order = await paidOrder(String(req.query.pay));
     else if (req.query.demo && DEMO) order = String(req.query.demo);
-    else throw new Error(PADDLE_KEY ? 'Missing payment reference.' : 'Checkout is not configured.');
+    else throw new Error(DODO_KEY ? 'Missing payment reference.' : 'Checkout is not configured.');
     const request = cert.verify(order, 'order');
     if (!request) throw new Error('Invalid order.');
     // Issue the crystal. The registry refuses a shape that already belongs to another
@@ -211,5 +234,5 @@ app.get('/v/:token/flake.png', async (req, res) => {
 });
 
 if (require.main === module)
-  app.listen(PORT, () => console.log(`Birth Snowflake on ${BASE_URL}  (${PADDLE_KEY ? 'Paddle ' + PADDLE_ENV : DEMO ? 'DEMO checkout: no payment taken' : 'checkout NOT configured'}; registry: ${registry.backend})`));
+  app.listen(PORT, () => console.log(`Birth Snowflake on ${BASE_URL}  (${DODO_KEY ? 'Dodo Payments ' + DODO_ENV : DEMO ? 'DEMO checkout: no payment taken' : 'checkout NOT configured'}; registry: ${registry.backend})`));
 module.exports = app;
