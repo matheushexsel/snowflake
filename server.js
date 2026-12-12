@@ -7,7 +7,7 @@ const cert = require('./src/cert');
 const registry = require('./src/registry');
 const { LANGS, detect } = require('./src/i18n');
 const pages = require('./src/page');
-const { priceFor } = require('./src/prices');
+const { priceFor, coupon } = require('./src/prices');
 
 const PORT = process.env.PORT || 3000;
 const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
@@ -110,8 +110,8 @@ const country = req => String(req.headers['x-vercel-ip-country'] || '').slice(0,
 const dodo = (path, init = {}) => fetch(DODO_API + path, { ...init, headers: { Authorization: `Bearer ${DODO_KEY}`, 'content-type': 'application/json' } });
 
 app.get('/api/config', (req, res) => {
-  const p = priceFor(country(req), PROVIDER);
-  res.set('Cache-Control', 'private, no-store').json({ price: { amount: p.amount, currency: p.currency }, demo: DEMO, checkout: CHECKOUT, provider: PROVIDER });
+  const cp = coupon(req.query.coupon), p = priceFor(country(req), PROVIDER, cp.percent);
+  res.set('Cache-Control', 'private, no-store').json({ price: { amount: p.amount, currency: p.currency, full: p.full }, coupon: cp, demo: DEMO, checkout: CHECKOUT, provider: PROVIDER });
 });
 
 // PayPal API calls carry a short-lived access token, fetched with the app's credentials.
@@ -153,7 +153,7 @@ app.post('/api/checkout', express.json({ limit: '4kb' }), async (req, res) => {
     const order = String((req.body || {}).order || '');
     if (!cert.verify(order, 'order')) throw new Error('Invalid order.');
     const back = /^\/[a-z\-\/]{0,40}$/.test((req.body || {}).back || '') ? req.body.back : '/create';
-    const p = priceFor(country(req), PROVIDER);
+    const cp = coupon((req.body || {}).coupon), p = priceFor(country(req), PROVIDER, cp.percent);
     let r, url;
     if (PROVIDER === 'paypal') {
       r = await paypal('/v2/checkout/orders', { method: 'POST', body: JSON.stringify({
@@ -167,7 +167,7 @@ app.post('/api/checkout', express.json({ limit: '4kb' }), async (req, res) => {
     } else {
       r = await dodo('/checkouts', { method: 'POST', body: JSON.stringify({
         product_cart: [{ product_id: p.productId, quantity: 1 }],
-        metadata: { order },
+        metadata: { order }, ...(cp.code ? { discount_codes: [cp.code] } : {}),
         return_url: BASE_URL + back, cancel_url: BASE_URL + back,
       }) });
       const j = await r.json().catch(() => ({}));

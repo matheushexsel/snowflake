@@ -45,10 +45,24 @@ for (const [tier, list] of Object.entries(MAP)) if (TIERS[tier]) for (const c of
 const PAYPAL_CUR = new Set('AUD BRL CAD CHF CZK DKK EUR GBP HKD HUF ILS JPY MXN NOK NZD PLN SEK SGD THB TWD USD'.split(' '));
 const NO_DECIMALS = new Set(['HUF', 'JPY', 'TWD', 'KRW']);
 
-/** The price for a visitor from this two-letter country code (USD 19 when unknown). */
-function priceFor(country, provider) {
+// Promo codes: code -> percent off. COUPONS="CODE:10,OTHER:15" in the environment replaces the list.
+const COUPONS = {};
+for (const part of (process.env.COUPONS || '10OFF:10').split(',')) {
+  const [code, pct] = part.trim().toUpperCase().split(':');
+  if (/^[A-Z0-9]{3,20}$/.test(code || '') && +pct > 0 && +pct < 100) COUPONS[code] = +pct;
+}
+/** The percent a promo code takes off (0 when the code is unknown), and the code as stored. */
+function coupon(code) {
+  const c = String(code || '').trim().toUpperCase();
+  return COUPONS[c] ? { code: c, percent: COUPONS[c] } : { code: '', percent: 0 };
+}
+
+/** The price for a visitor from this two-letter country code (USD 19 when unknown), less a promo percent. */
+function priceFor(country, provider, percent = 0) {
   let t = TIERS[BY_COUNTRY[String(country || '').toUpperCase()] || 'USD19'];
   if (provider === 'paypal' && !PAYPAL_CUR.has(t.currency)) t = TIERS.USD19;
-  return { productId: t.id, currency: t.currency, amount: t.amount, value: NO_DECIMALS.has(t.currency) ? String(t.amount) : t.amount.toFixed(2) };
+  const whole = NO_DECIMALS.has(t.currency);
+  const amount = percent ? (whole ? Math.round(t.amount * (100 - percent) / 100) : Math.round(t.amount * (100 - percent)) / 100) : t.amount;
+  return { productId: t.id, currency: t.currency, amount, full: t.amount, value: whole ? String(amount) : amount.toFixed(2) };
 }
-module.exports = { priceFor, TIERS };
+module.exports = { priceFor, coupon, TIERS };

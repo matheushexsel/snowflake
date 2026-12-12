@@ -37,12 +37,21 @@ if (back.get('payment_id')) {          // Dodo Payments
   else if (saved) goDownload(pp + '&o=' + encodeURIComponent(saved));
   else if ($('err')) $('err').textContent = T.err_checkout;
 }
-fetch('/api/config').then(r => r.json()).then(c => {
-  demo = c.demo; checkout = c.checkout;
-  try { priceLabel = new Intl.NumberFormat(document.documentElement.lang || 'en', { style: 'currency', currency: c.price.currency, maximumFractionDigits: c.price.amount % 1 ? 2 : 0 }).format(c.price.amount); }
-  catch (e) { priceLabel = c.price.currency + ' ' + c.price.amount; }
-  showPrice();
-}).catch(() => {});
+// A promo code can arrive in the link (?coupon=CODE or ?cupom=CODE) or be typed next to the buy button.
+let couponCode = '', couponPct = 0;
+try { couponCode = (back.get('coupon') || back.get('cupom') || localStorage.getItem('coupon') || '').trim().toUpperCase().slice(0, 20); } catch (e) {}
+const money = (cur, v) => { try { return new Intl.NumberFormat(document.documentElement.lang || 'en', { style: 'currency', currency: cur, maximumFractionDigits: v % 1 ? 2 : 0 }).format(v); } catch (e) { return cur + ' ' + v; } };
+function loadPrice(code) {
+  return fetch('/api/config' + (code ? '?coupon=' + encodeURIComponent(code) : '')).then(r => r.json()).then(c => {
+    demo = c.demo; checkout = c.checkout;
+    couponCode = c.coupon.code; couponPct = c.coupon.percent;
+    try { couponCode ? localStorage.setItem('coupon', couponCode) : localStorage.removeItem('coupon'); } catch (e) {}
+    priceLabel = money(c.price.currency, c.price.amount);
+    showPrice();
+    return c;
+  });
+}
+loadPrice(couponCode).catch(() => {});
 
 if ($('f')) {
 $('place').addEventListener('input', () => {
@@ -94,13 +103,22 @@ $('f').addEventListener('submit', async e => {
       track('checkout_opened', { type: j.info.type });
       buy.disabled = true;
       try { localStorage.setItem('order', j.order); } catch (e) {}
-      fetch('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ order: j.order, back: location.pathname }) })
+      fetch('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ order: j.order, back: location.pathname, coupon: couponCode }) })
         .then(r => r.json()).then(c => { if (!c.url) throw new Error(); location.href = c.url; })
         .catch(() => { buy.disabled = false; alert(T.err_checkout); });
     };
+    // promo code row
+    const cIn = el('input'); cIn.placeholder = T.coupon_label; cIn.value = couponCode; cIn.maxLength = 20; cIn.autocapitalize = 'characters'; cIn.setAttribute('aria-label', T.coupon_label);
+    const cBtn = el('button', T.coupon_apply, 'btn ghost'); cBtn.type = 'button';
+    const cMsg = el('p', couponPct ? tr(T.coupon_ok, { p: couponPct }) : '', 'note'); cMsg.setAttribute('aria-live', 'polite');
+    const cRow = el('div', null, 'coupon'); cRow.append(cIn, cBtn);
+    const apply = () => { const typed = cIn.value.trim(); cBtn.disabled = true;
+      loadPrice(typed).then(c => { cIn.value = c.coupon.code || typed; cMsg.textContent = c.coupon.percent ? tr(T.coupon_ok, { p: c.coupon.percent }) : (typed ? T.coupon_bad : ''); })
+        .catch(() => {}).finally(() => { cBtn.disabled = false; }); };
+    cBtn.onclick = apply; cIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); apply(); } });
     const fin = el('a', T.buy_final, 'note'); fin.href = T.refunds_url; fin.style.display = 'block';
     track('preview_created', { type: j.info.type });
-    $('out').replaceChildren(img, facts, buy, el('p', demo ? T.buy_demo : T.buy_note, 'note'), fin);
+    $('out').replaceChildren(img, facts, cRow, cMsg, buy, el('p', demo ? T.buy_demo : T.buy_note, 'note'), fin);
   } catch (err) {
     $('out').replaceChildren(el('p', T.out_empty, 'muted')); $('err').textContent = err.message || T.err_generic;
   } finally { $('go').disabled = false; }

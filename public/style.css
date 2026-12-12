@@ -109,3 +109,4 @@ p.center{margin-top:34px}
 .legal-links{font-size:.9rem}
 
 .paid{font-size:17px;line-height:1.5;color:var(--ink);margin:8px 0 4px;padding:16px;border:1px solid var(--accent);border-radius:10px}
+.coupon{display:flex;gap:8px;max-width:420px;margin-top:18px}.coupon input{flex:1;text-transform:uppercase}.coupon .btn{margin-top:0;width:auto;padding:0 16px;background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500;font-size:14px}
