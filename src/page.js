@@ -40,7 +40,8 @@ ${STATS}${extra}</head>`;
 const { LEGAL, LEGAL_PAGES } = require('./legal');
 const CONTACT = process.env.CONTACT_EMAIL || 'hello@bornflake.com';
 const discovery = require('./discovery');
-const PAGES = [...discovery.pages, '', 'create', 'examples', 'how-it-works', 'gift', 'birthday-gift', 'birth-weekday', 'faq', ...LEGAL_PAGES];
+const print = require("./print");
+const PAGES = ["print-guide", ...discovery.pages, '', 'create', 'examples', 'how-it-works', 'gift', 'birthday-gift', 'birth-weekday', 'faq', ...LEGAL_PAGES];
 const pathFor = (lang, page) => '/' + [lang === 'en' ? '' : lang, page].filter(Boolean).join('/');
 const pageUrl = (base, lang, page) => base + pathFor(lang, page);
 
@@ -184,7 +185,10 @@ function page(lang, base, name = '') {
   const birthdayLink = `<p class="center"><a href="${href('birthday-gift')}">${esc(birthday)}</a></p>`;
   const cta = `<p class="center"><a class="btn cta" href="${href('create')}">${esc(preview)}</a></p>`;
   const tool = discovery.build(lang,name,href,esc(preview),price,t);
+  const guide = print.guide(lang,href,base,cta);
+  const framed = ['gift','birthday-gift','examples','print-guide'].includes(name);
   const P = tool.body ? tool : {
+    'print-guide': guide,
     'birth-weekday': { title:w[0], desc:w[1], body:`
   <section class="first">
     <h1>${w[0]}</h1><p class="sub">${w[1]}</p>
@@ -300,7 +304,10 @@ function page(lang, base, name = '') {
     offers: { '@type': 'Offer', price: '19.00', priceCurrency: 'USD', availability: 'https://schema.org/InStock', url: pageUrl(base, lang, 'create') } });
   if (name === 'faq') ld.push({ '@context': 'https://schema.org', '@type': 'FAQPage', inLanguage: lang,
     mainEntity: faq.map(f => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) });
-  const seo = `<link rel="canonical" href="${url}">
+  if (framed) ld.push({'@context':'https://schema.org','@type':'ImageObject',contentUrl:guide.media,caption:guide.caption,inLanguage:lang,width:900,height:1350});
+  if (name==='examples') ld.push({'@context':'https://schema.org','@type':'ImageGallery',url,name:title,inLanguage:lang,image:EXAMPLES.map(x=>({'@type':'ImageObject',contentUrl:base+'/examples/'+x.slug+'.jpg',caption:fill(t.ex_alt,x)}))});
+  const seo = `<meta name="robots" content="max-image-preview:large">
+<link rel="canonical" href="${url}">
 ${alternates}
 <meta property="og:type" content="website"><meta property="og:site_name" content="Bornflake">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(P.desc)}">
@@ -323,6 +330,7 @@ ${ld.map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/<
   <a class="pill" href="${href('create')}"${name === 'create' ? ' aria-current="page"' : ''}>${e('nav_create')}</a>
 </nav>
 <main>${P.body}
+${framed && name!=='print-guide' ? `<section>${guide.link}${guide.figure}</section>` : ['','how-it-works','gift-ideas','tools','faq'].includes(name) ? guide.link : ''}
 </main>
 <footer>
   ${name === 'tools' ? '' : tool.link}
@@ -358,4 +366,5 @@ function verifyHtml(lang, base, r, token, certId) {
     ${homeLink}</main></body></html>`;
 }
 
-module.exports = { page, verify, PAGES, pathFor, EXAMPLES };
+module.exports = { page, verify, PAGES, pathFor, EXAMPLES, printPhoto: print.photo };
+
