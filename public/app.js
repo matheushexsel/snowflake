@@ -53,6 +53,7 @@ function loadPrice(code) {
     try { couponCode ? localStorage.setItem('coupon', couponCode) : localStorage.removeItem('coupon'); } catch (e) {}
     priceLabel = money(c.price.currency, c.price.amount);
     showPrice();
+    if ($('dodo-extra')) $('dodo-extra').style.display = couponCode ? 'none' : '';
     return c;
   });
 }
@@ -124,7 +125,11 @@ $('f').addEventListener('submit', async e => {
     const facts = el('ul', null, 'facts');
     facts.append(el('li', j.info.type), el('li', T.fact_no + ' ' + j.info.id), el('li', tr(T.fact_grew, { t: s.cloudTemp, km: s.altitudeKm })), el('li', tr(T.fact_ground, { t: g.T, rh: g.RH })));
     const buy = el('button', T.buy + ': ', 'btn'); buy.id = 'buy'; buy.style.maxWidth = '420px'; buy.append(el('span', priceLabel, 'price'));
-    buy.onclick = async () => {
+    const extra = el('button', 'Dodo Payments · ', 'btn ghost');
+    extra.type = 'button'; extra.id = 'dodo-extra'; extra.style.maxWidth = '420px';
+    extra.append(el('span', priceLabel, 'price'));
+    const pay = async alternate => {
+      if (buy.disabled || (alternate && couponCode)) return;
       if (priceLabel === '…') {
         buy.disabled = true;
         try { await loadPrice(couponCode); $('err').textContent = ''; }
@@ -134,13 +139,21 @@ $('f').addEventListener('submit', async e => {
       }
       if (demo) { location.href = '/download?demo=' + encodeURIComponent(j.order); return; }
       if (!checkout) { alert(T.err_checkout); return; }
-      track('checkout_opened', { type: j.info.type, source });
+      track('checkout_opened', { type: j.info.type, source, provider:alternate?'dodo':provider });
+      extra.disabled = true;
       buy.disabled = true;
       try { localStorage.setItem('order', j.order); } catch (e) {}
-      fetch('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ order: j.order, back: location.pathname, coupon: couponCode }) })
+      fetch('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ order: j.order, back: location.pathname, coupon: couponCode, ...(alternate ? {provider:"dodo"} : {}) }) })
         .then(r => r.json()).then(c => { if (c.free) return goDownload(c.free); if (!c.url) throw new Error(); location.href = c.url; })
-        .catch(() => { buy.disabled = false; alert(T.err_checkout); });
+        .catch(() => { extra.disabled = false; buy.disabled = false; alert(T.err_checkout); });
     };
+    buy.onclick = () => pay(false);
+    extra.onclick = () => pay(true);
+    if (provider !== 'dodo' && checkout && !demo) {
+      fetch('/api/payment-options').then(r=>r.json()).then(o=>{
+        if (o.dodo && buy.isConnected) { extra.style.display = couponCode ? 'none' : ''; buy.after(extra); }
+      }).catch(()=>{});
+    }
     // promo code row
     const cIn = el('input'); cIn.placeholder = T.coupon_label; cIn.value = couponCode; cIn.maxLength = 20; cIn.autocapitalize = 'characters'; cIn.setAttribute('aria-label', T.coupon_label);
     const cBtn = el('button', T.coupon_apply, 'btn ghost'); cBtn.type = 'button';
