@@ -66,6 +66,14 @@ function page(lang, base, name = '') {
   const url = pageUrl(base, lang, name);
   const faq = [1, 2, 3, 4, 5, 6, 7, 8].map(i => ({ q: t['q' + i], a: t['a' + i] }));
   const cards = (prefix, n) => Array.from({ length: n }, (_, i) => `<div><h3>${e(`${prefix}${i + 1}_h`)}</h3><p>${e(`${prefix}${i + 1}_p`)}</p></div>`).join('');
+  const framedExample = x => {
+    const media = base + '/examples/' + x.slug + '-frame.webp';
+    const description = fill(t.ex_alt,x) + '. ' + words[lang][3];
+    const pin = 'https://www.pinterest.com/pin/create/button/?' + new URLSearchParams({
+      media,description,url:base+href('examples')+'?utm_source=pinterest&utm_medium=organic&utm_campaign=gallery&utm_content='+x.slug+'#frame-'+x.slug
+    });
+    return `<figure id="frame-${x.slug}"><img src="${media}" alt="${esc(description)}" width="820" height="1230" loading="lazy"><figcaption><b>${esc(x.place)}</b><br><a href="${esc(pin)}" target="_blank" rel="noopener noreferrer" data-pin-sample="${x.slug}">${esc(({pt:'Salvar',en:'Save',fr:'Enregistrer',es:'Guardar',it:'Salva',de:'Merken'})[lang])} · Pinterest</a></figcaption></figure>`;
+  };
   const figure = x => `<figure><a href="/examples/${x.slug}.jpg"><img src="/examples/${x.slug}-540.webp" srcset="/examples/${x.slug}-540.webp 540w, /examples/${x.slug}.webp 1080w" sizes="(max-width:700px) 45vw, 320px" width="1080" height="1440" loading="lazy" alt="${esc(fill(t.ex_alt, x))}"></a><figcaption><b>${esc(x.name)}</b><br>${esc(x.place)}</figcaption></figure>`;
   const price = esc(t.hero_sub).replace('{price}', '<b class="price">…</b>');
 
@@ -267,6 +275,9 @@ function page(lang, base, name = '') {
     <div class="gallery">${EXAMPLES.map(figure).join('')}</div>
     <p class="note center">${e('ex_note')}</p>
     ${cta}
+    <h2 class="second">${guide.title}</h2><p class="sub">${words[lang][3]}</p>
+    <div class="gallery">${EXAMPLES.map(framedExample).join('')}</div>
+    ${guide.link}${cta}
   </section>` },
     'how-it-works': { title: t.why_h2, desc: t.why_p2, body: `
   <section class="first">
@@ -307,7 +318,7 @@ function page(lang, base, name = '') {
   if (name === 'faq') ld.push({ '@context': 'https://schema.org', '@type': 'FAQPage', inLanguage: lang,
     mainEntity: faq.map(f => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) });
   if (framed) ld.push({'@context':'https://schema.org','@type':'ImageObject',contentUrl:guide.media,caption:guide.caption,inLanguage:lang,width:900,height:1350});
-  if (name==='examples') ld.push({'@context':'https://schema.org','@type':'ImageGallery',url,name:title,inLanguage:lang,image:EXAMPLES.map(x=>({'@type':'ImageObject',contentUrl:base+'/examples/'+x.slug+'.jpg',caption:fill(t.ex_alt,x)}))});
+  if (name==='examples') ld.push({'@context':'https://schema.org','@type':'ImageGallery',url,name:title,inLanguage:lang,image:EXAMPLES.flatMap(x=>['.jpg','-frame.webp'].map(ext=>({'@type':'ImageObject',contentUrl:base+'/examples/'+x.slug+ext,caption:fill(t.ex_alt,x)+(ext==='.jpg'?'':' · '+words[lang][4])})))});
   const seo = `<meta name="robots" content="max-image-preview:large">
 <link rel="canonical" href="${url}">
 ${alternates}
@@ -334,7 +345,7 @@ ${ld.map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/<
   <a class="pill" href="${href('create')}"${name === 'create' ? ' aria-current="page"' : ''}>${e('nav_create')}</a>
 </nav>
 <main>${P.body}
-${framed && name!=='print-guide' ? `<section>${guide.link}${guide.figure}</section>` : ['','how-it-works','gift-ideas','tools','faq'].includes(name) ? guide.link : ''}
+${framed && name!=='print-guide' && name!=='examples' ? `<section>${guide.link}${guide.figure}</section>` : ['','how-it-works','gift-ideas','tools','faq'].includes(name) ? guide.link : ''}
 </main>
 <footer>
   ${name === 'tools' ? '' : tool.link}

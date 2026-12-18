@@ -318,3 +318,4 @@ if ($('weekday-form')) {
   };
 }
 
+document.querySelectorAll('[data-pin-sample]').forEach(a=>a.addEventListener('click',()=>track('pin_gallery_click',{sample:a.dataset.pinSample})));
