@@ -64,7 +64,7 @@ function page(lang, base, name = '') {
   const faq = [1, 2, 3, 4, 5, 6, 7, 8].map(i => ({ q: t['q' + i], a: t['a' + i] }));
   const cards = (prefix, n) => Array.from({ length: n }, (_, i) => `<div><h3>${e(`${prefix}${i + 1}_h`)}</h3><p>${e(`${prefix}${i + 1}_p`)}</p></div>`).join('');
   const figure = x => `<figure><a href="/examples/${x.slug}.jpg"><img src="/examples/${x.slug}-540.webp" srcset="/examples/${x.slug}-540.webp 540w, /examples/${x.slug}.webp 1080w" sizes="(max-width:700px) 45vw, 320px" width="1080" height="1440" loading="lazy" alt="${esc(fill(t.ex_alt, x))}"></a><figcaption><b>${esc(x.name)}</b><br>${esc(x.place)}</figcaption></figure>`;
-  const price = esc(t.hero_sub).replace('{price}', '<b class="price">$19</b>');
+  const price = esc(t.hero_sub).replace('{price}', '<b class="price">…</b>');
 
   // title, description and body of each page
   const [birthday, intro, tip, preview] = {
@@ -120,7 +120,7 @@ function page(lang, base, name = '') {
   </header>
   <section><p class="sub">${esc(tip)}</p><h2>${e('get_h2')}</h2>
     <ul class="checks">${[1,2,3,4,5].map(i => `<li>${e('get' + i)}</li>`).join('')}</ul>
-    ${cta}
+    ${cta.replace(href('create'), href('create') + '?occasion=birthday')}
   </section>` },
     '': { title: t.meta_title, desc: t.meta_desc, body: `
   <header class="hero">
