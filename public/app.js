@@ -59,12 +59,15 @@ function loadPrice(code) {
 loadPrice(couponCode).catch(() => {});
 
 if ($('f')) {
+const source = back.get('utm_source') === 'invite' ? 'invite' : back.get('occasion') === 'birthday' ? 'birthday' : 'other';
+track('creator_viewed', { source });
 $('place').addEventListener('input', () => {
   place = null; clearTimeout(timer);
   const q = $('place').value.trim();
   if (q.length < 2) { $('places').replaceChildren(); return; }
   timer = setTimeout(async () => {
     const list = await fetch('/api/places?q=' + encodeURIComponent(q)).then(r => r.json()).catch(() => []);
+    if ($('place').value.trim() !== q || place) return;
     $('places').replaceChildren(...(Array.isArray(list) ? list : []).map(p => {
       const li = document.createElement('li'), b = document.createElement('button');
       b.type = 'button'; b.textContent = p.label;
@@ -78,6 +81,7 @@ const el = (tag, text, cls) => { const n = document.createElement(tag); if (text
 $('f').addEventListener('submit', async e => {
   e.preventDefault(); $('err').textContent = '';
   if (!place) { $('err').textContent = T.err_city; return; }
+  track('preview_started', { source });
   $('go').disabled = true;
   const bar = el('div', null, 'bar'), fill = el('i'), pctEl = el('p', '0%', 'pct');
   bar.append(fill); bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100');
@@ -123,7 +127,7 @@ $('f').addEventListener('submit', async e => {
     buy.onclick = () => {
       if (demo) { location.href = '/download?demo=' + encodeURIComponent(j.order); return; }
       if (!checkout) { alert(T.err_checkout); return; }
-      track('checkout_opened', { type: j.info.type });
+      track('checkout_opened', { type: j.info.type, source });
       buy.disabled = true;
       try { localStorage.setItem('order', j.order); } catch (e) {}
       fetch('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ order: j.order, back: location.pathname, coupon: couponCode }) })
@@ -140,9 +144,38 @@ $('f').addEventListener('submit', async e => {
         .catch(() => {}).finally(() => { cBtn.disabled = false; }); };
     cBtn.onclick = apply; cIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); apply(); } });
     const fin = el('a', T.buy_final, 'note'); fin.href = T.refunds_url; fin.style.display = 'block';
-    track('preview_created', { type: j.info.type });
-    $('out').replaceChildren(img, facts, cRow, cMsg, buy, el('p', demo ? T.buy_demo : (provider === 'mp' ? T.buy_note.replace(/Dodo Payments|PayPal/, 'Mercado Pago') : T.buy_note), 'note'), fin);
+    track('preview_created', { type: j.info.type, source });
+    const promo = el('details'), summary = el('summary', T.coupon_label);
+    summary.style.cursor = 'pointer';
+    promo.open = !!couponPct;
+    promo.append(summary, cRow, cMsg);
+    const [invite, copied] = ({
+      pt: ['Convidar alguém para criar um floco grátis', 'Link copiado, sem dados de nascimento'],
+      en: ['Invite a friend to preview a snowflake', 'Link copied without birth details'],
+      es: ['Invitar a alguien a crear su copo', 'Enlace copiado sin datos de nacimiento'],
+      fr: ['Inviter un proche à créer son flocon', 'Lien copié sans données de naissance'],
+      de: ['Freunde zur Vorschau einladen', 'Link ohne Geburtsdaten kopiert'],
+      it: ['Invita qualcuno a creare un fiocco', 'Link copiato senza dati di nascita']
+    })[document.documentElement.lang.split('-')[0]] || ['Invite a friend', 'Link copied'];
+    const share = el('button', invite, 'btn ghost');
+    share.type = 'button';
+    share.style.maxWidth = '420px';
+    share.onclick = async () => {
+      const url = location.origin + location.pathname + '?utm_source=invite&utm_medium=referral&utm_campaign=preview';
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: 'Bornflake', url });
+          track('invite_shared');
+        } else {
+          await navigator.clipboard.writeText(url);
+          share.textContent = copied;
+          track('invite_copied');
+        }
+      } catch (err) { if (err.name !== 'AbortError') window.prompt(invite, url); }
+    };
+    $('out').replaceChildren(img, buy, el('p', demo ? T.buy_demo : (provider === 'mp' ? T.buy_note.replace(/Dodo Payments|PayPal/, 'Mercado Pago') : T.buy_note), 'note'), promo, fin, facts, share);
   } catch (err) {
+    track('preview_failed', { source });
     $('out').replaceChildren(el('p', T.out_empty, 'muted')); $('err').textContent = err.message || T.err_generic;
   } finally { $('go').disabled = false; }
 });
