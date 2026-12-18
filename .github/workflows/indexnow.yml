@@ -1,0 +1,53 @@
+name: Notify IndexNow
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['src/page.js', 'src/i18n.js', 'src/legal.js', '.github/workflows/indexnow.yml']
+permissions:
+  contents: read
+concurrency:
+  group: indexnow-production
+  cancel-in-progress: true
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: .indexnow-state
+          key: bornflake-pages-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bornflake-pages-
+      - name: Compare public pages and notify only after publication
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs'), hash = s => require('node:crypto').createHash('sha256').update(s).digest('hex');
+          const {page, PAGES, pathFor} = require('./src/page');
+          const {LANGS} = require('./src/i18n');
+          const base = 'https://bornflake.com', key = 'd2d3a3f3dbcd8046ab50cd94e31203e7', file = '.indexnow-state';
+          const old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : {}, next = {};
+          for (const lang of LANGS) for (const name of PAGES) {
+            next[base + pathFor(lang,name)] = hash(page(lang,base,name));
+          }
+          const urlList = [...new Set([...Object.keys(next),...Object.keys(old)])].filter(u => u.startsWith(base+'/') && old[u] !== next[u]);
+          async function run(){
+            if (!urlList.length) return;
+            for(let attempt=0; attempt<18; attempt++){
+              const get = async path => (await fetch(base+path,{signal:AbortSignal.timeout(12000)})).text();
+              const xml = await get('/sitemap.xml');
+              if ((await get('/'+key+'.txt')).trim()===key && Object.keys(next).every(u=>xml.includes('<loc>'+u+'</loc>')) && (await get('/pt/birth-weekday')).includes('id="weekday-form"')) {
+                const r=await fetch('https://api.indexnow.org/indexnow',{method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({host:'bornflake.com',key,urlList}),signal:AbortSignal.timeout(30000)});
+                console.log('IndexNow', r.status, urlList.length, 'URLs');
+                if(!r.ok) throw Error(await r.text());
+                fs.writeFileSync(file, JSON.stringify(next)); return;
+              }
+              await new Promise(resolve=>setTimeout(resolve,15000));
+            }
+            throw Error('Production not ready');
+          }
+          run().catch(e=>{console.error(e);process.exitCode=1});
+          NODE
