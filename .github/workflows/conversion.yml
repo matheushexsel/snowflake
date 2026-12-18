@@ -1,0 +1,17 @@
+name: Check preview flow
+on:
+  push:
+    paths: ['public/app.js','src/growth.js','src/page.js','scripts/flow.cjs','.github/workflows/conversion.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+      - run: NODE_PATH="$RUNNER_TEMP/browser/node_modules" node scripts/flow.cjs

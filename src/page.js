@@ -41,6 +41,7 @@ const { LEGAL, LEGAL_PAGES } = require('./legal');
 const CONTACT = process.env.CONTACT_EMAIL || 'hello@bornflake.com';
 const discovery = require('./discovery');
 const print = require("./print");
+const {words,frameCSS}=require("./growth");
 const PAGES = ["print-guide", ...discovery.pages, '', 'create', 'examples', 'how-it-works', 'gift', 'birthday-gift', 'birth-weekday', 'faq', ...LEGAL_PAGES];
 const pathFor = (lang, page) => '/' + [lang === 'en' ? '' : lang, page].filter(Boolean).join('/');
 const pageUrl = (base, lang, page) => base + pathFor(lang, page);
@@ -223,7 +224,7 @@ function page(lang, base, name = '') {
     ${cta.replace(href('create'), href('create') + '?occasion=birthday')}
     ${toolLink}</section>` },
     '': { title: t.meta_title, desc: t.meta_desc, body: `
-  <header class="hero">
+  <header class="hero" data-home>
     <div>
       <div class="eyebrow">${e('hero_eyebrow')}</div>
       <h1>${e('hero_h1')}</h1>
@@ -241,22 +242,23 @@ function page(lang, base, name = '') {
     create: { title: t.form_h2, desc: t.form_p, body: `
   <section class="first" id="create">
     <h1>${e('form_h2')}</h1><p class="sub">${e('form_p')} ${price}</p>
+    <button type="button" id="sample-jump">${words[lang][7]}</button>
     <div class="grid">
       <form id="f" autocomplete="off">
         <label for="name">${e('f_name')}</label>
         <input id="name" maxlength="40" required>
         <div class="row">
-          <div><label for="date">${e('f_date')}</label><input id="date" type="date" min="1940-01-01" required></div>
+          <div><label for="date">${e('f_date')}</label><input id="date" type="date" min="1940-01-01" required aria-describedby="dates"><span id="dates"></span></div>
           <div><label for="hour">${e('f_time')}</label><select id="hour"><option value="">${e('f_time_unknown')}</option></select></div>
         </div>
         <label for="place">${e('f_place')}</label>
         <input id="place" placeholder="${e('f_place_ph')}" required>
-        <ul class="places" id="places"></ul>
+        <span id="city-status" role="status"></span><ul class="places" id="places"></ul>
         <button class="btn" id="go">${e('f_go')}</button>
         <p class="error" id="err" role="alert"></p>
         <p class="note">${e('f_privacy')}</p>
       </form>
-      <div class="result" id="out" aria-live="polite"><p class="muted">${e('out_empty')}</p></div>
+      <div class="result" id="out" aria-live="polite"><b>${e('nav_examples')}</b><img id="sample-img" class="art framed" src="/examples/sofia-540.webp" width="540" height="720" alt="${e('hero_alt')}"></div>
     </div>
   </section>` },
     examples: { title: t.ex_h2, desc: t.ex_p, body: `
@@ -322,7 +324,9 @@ ${ld.map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/<
   const client = {}; for (const k of CLIENT_KEYS) client[k] = t[k];
   if (require('./provider') === 'paypal') client.buy_note = client.buy_note.replace(/(pela|con|par|über|by) Dodo Payments/, (_, w) => (w === 'pela' ? 'pelo' : w) + ' PayPal');
   client.buy_final = LEGAL[lang].buy_final; client.refunds_url = href('refunds');
-  const html = `${head(t, lang, base, title, P.desc, seo)}
+  if(name==="create" || !name)client.growth=words[lang];
+  if(name==="create")client.samples=EXAMPLES;
+  const html = `${head(t, lang, base, title, P.desc, seo+(name==="create"?frameCSS:""))}
 <body>
 <nav class="top" aria-label="Bornflake">
   <a class="brand" href="${href('')}">Bornflake</a>
@@ -339,7 +343,7 @@ ${framed && name!=='print-guide' ? `<section>${guide.link}${guide.figure}</secti
   <p class="langs">${e('foot_lang')}: ${LANGS.map(l => l === lang ? `<b>${NAMES[l]}</b>` : `<a href="${pathFor(l, name)}" hreflang="${l}" lang="${l}" data-lang="${l}">${NAMES[l]}</a>`).join(' · ')}</p>
 </footer>
 <script>window.T=${JSON.stringify(client).replace(/</g, '\\u003c')};</script>
-<script src="/app.js" defer></script>
+<script src="/app.js?v=frames1" defer></script>
 </body>
 </html>`;
   cache.set(key, html);
