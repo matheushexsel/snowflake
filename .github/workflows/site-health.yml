@@ -1,0 +1,58 @@
+name: Public site health
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 12 * * 2'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/site-health.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify sitemap, language links, gallery and public pages
+        run: |
+          python3 - <<'PY'
+          import urllib.request as http, urllib.parse as url, xml.etree.ElementTree as ET
+          from html.parser import HTMLParser
+          from concurrent.futures import ThreadPoolExecutor
+          import time
+          base='https://bornflake.com'
+          def get(u):
+              assert u.startswith(base+'/'),u
+              for attempt in range(3):
+                  try:
+                      with http.urlopen(http.Request(u,headers={'User-Agent':'BornflakeSiteCheck/1.0','Accept-Language':'en'}),timeout=15) as r:
+                          assert r.status==200 and r.url.startswith(base+'/'),u
+                          return r.read()
+                  except Exception:
+                      if attempt==2: raise
+                      time.sleep(3)
+          root=ET.fromstring(get(base+'/sitemap.xml'))
+          pages={n.text for n in root.findall('./{*}url/{*}loc')}
+          images={n.text for n in root.findall('.//{*}image/{*}loc')}
+          assert images and base+'/pt/birth-weekday' in pages
+          assert b'/sitemap.xml' in get(base+'/robots.txt')
+          class Links(HTMLParser):
+              def handle_starttag(self,tag,attrs):
+                  d=dict(attrs)
+                  if tag=='a' and d.get('href','').startswith('/'):
+                      path=url.urlsplit(d['href']).path
+                      if not path.startswith('/examples/'): self.links.add(base+path)
+          def check(u):
+              data=get(u)
+              if u in images:
+                  assert data.startswith(b'\xff\xd8'),u
+                  return
+              parser=Links()
+              parser.links=set()
+              parser.feed(data.decode())
+              assert b'<h1' in data and b'rel="canonical"' in data,u
+              assert parser.links<=pages,(u,parser.links-pages)
+              if u.endswith('/birth-weekday'): assert b'weekday-form' in data,u
+          with ThreadPoolExecutor(3) as pool: list(pool.map(check,sorted(pages|images)))
+          print('Verified',len(pages),'pages and',len(images),'images')
+          PY
