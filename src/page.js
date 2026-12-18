@@ -39,7 +39,7 @@ ${STATS}${extra}</head>`;
 // The site is a handful of short pages. Slugs are the same in every language.
 const { LEGAL, LEGAL_PAGES } = require('./legal');
 const CONTACT = process.env.CONTACT_EMAIL || 'hello@bornflake.com';
-const PAGES = ['', 'create', 'examples', 'how-it-works', 'gift', 'faq', ...LEGAL_PAGES];
+const PAGES = ['', 'create', 'examples', 'how-it-works', 'gift', 'birthday-gift', 'faq', ...LEGAL_PAGES];
 const pathFor = (lang, page) => '/' + [lang === 'en' ? '' : lang, page].filter(Boolean).join('/');
 const pageUrl = (base, lang, page) => base + pathFor(lang, page);
 
@@ -64,18 +64,71 @@ function page(lang, base, name = '') {
   const faq = [1, 2, 3, 4, 5, 6, 7, 8].map(i => ({ q: t['q' + i], a: t['a' + i] }));
   const cards = (prefix, n) => Array.from({ length: n }, (_, i) => `<div><h3>${e(`${prefix}${i + 1}_h`)}</h3><p>${e(`${prefix}${i + 1}_p`)}</p></div>`).join('');
   const figure = x => `<figure><a href="/examples/${x.slug}.jpg"><img src="/examples/${x.slug}-540.webp" srcset="/examples/${x.slug}-540.webp 540w, /examples/${x.slug}.webp 1080w" sizes="(max-width:700px) 45vw, 320px" width="1080" height="1440" loading="lazy" alt="${esc(fill(t.ex_alt, x))}"></a><figcaption><b>${esc(x.name)}</b><br>${esc(x.place)}</figcaption></figure>`;
-  const cta = `<p class="center"><a class="btn cta" href="${href('create')}">${e('hero_cta')}</a></p>`;
   const price = esc(t.hero_sub).replace('{price}', '<b class="price">$19</b>');
 
   // title, description and body of each page
+  const [birthday, intro, tip, preview] = {
+  "pt": [
+    "Presente de aniversário personalizado com o céu do dia do nascimento",
+    "Como era o céu quando essa pessoa nasceu? O Bornflake usa o clima da cidade naquele dia para criar um floco de neve com o nome dela. Veja a prévia grátis.",
+    "Se não souber a hora, marque “Não sei”. Para entregar o presente, imprima o certificado e escreva no verso uma lembrança de um aniversário que vocês passaram juntos.",
+    "Criar prévia grátis"
+  ],
+  "en": [
+    "A personalized birthday gift from the sky on their birth date",
+    "What was the sky like when they were born? Turn the weather in their hometown that day into a snowflake with their name. Preview it free.",
+    "Unsure of the birth hour? Choose “I do not know”. Print the certificate and write a memory of a birthday you spent together on the back.",
+    "Preview for free"
+  ],
+  "es": [
+    "Un regalo de cumpleaños personalizado con el cielo de su nacimiento",
+    "¿Cómo era el cielo cuando nació? Convierte el clima de aquel día en su ciudad natal en un copo de nieve con su nombre. Vista previa gratis.",
+    "Si desconoces la hora, déjala sin especificar. Imprime el certificado y escribe al dorso un recuerdo de un cumpleaños que celebraron juntos.",
+    "Ver vista previa gratis"
+  ],
+  "fr": [
+    "Un cadeau d’anniversaire personnalisé inspiré du ciel de sa naissance",
+    "Quel temps faisait-il à sa naissance ? Créez un flocon à son nom à partir de la météo de sa ville natale ce jour-là. Aperçu gratuit.",
+    "Vous pouvez laisser l’heure inconnue. Imprimez le certificat et écrivez au dos un souvenir d’un anniversaire passé ensemble.",
+    "Voir l’aperçu gratuit"
+  ],
+  "de": [
+    "Ein persönliches Geburtstagsgeschenk aus dem Himmel am Tag der Geburt",
+    "Wie war das Wetter am Geburtsort an diesem Tag? Gestalte daraus eine Schneeflocke mit dem Namen des Geburtstagskindes. Die Vorschau ist kostenlos.",
+    "Die Geburtsstunde kann unbekannt bleiben. Drucke das Zertifikat aus und schreibe auf die Rückseite eine Erinnerung an einen gemeinsam gefeierten Geburtstag.",
+    "Kostenlose Vorschau"
+  ],
+  "it": [
+    "Un regalo di compleanno personalizzato ispirato al cielo della nascita",
+    "Che tempo faceva quel giorno nella sua città natale? Trasforma il meteo in un fiocco di neve con il suo nome. Anteprima gratuita.",
+    "Puoi lasciare sconosciuta l’ora di nascita. Stampa il certificato e scrivi sul retro un ricordo di un compleanno trascorso insieme.",
+    "Crea anteprima gratuita"
+  ]
+}[lang];
+  const birthdayLink = `<p class="center"><a href="${href('birthday-gift')}">${esc(birthday)}</a></p>`;
+  const cta = `<p class="center"><a class="btn cta" href="${href('create')}">${esc(preview)}</a></p>`;
   const P = {
+    'birthday-gift': { title: birthday, desc: intro, body: `
+  <header class="hero">
+    <div>
+      <h1>${esc(birthday)}</h1>
+      <p class="lead">${esc(intro)}</p>
+      <a class="btn cta" href="${href('create')}?occasion=birthday">${esc(preview)}</a>
+      <p class="note">${price}</p>
+    </div>
+    <a class="shotlink" href="${href('examples')}"><img class="shot" src="/examples/sofia-540.webp" width="1080" height="1440" alt="${e('hero_alt')}"></a>
+  </header>
+  <section><p class="sub">${esc(tip)}</p><h2>${e('get_h2')}</h2>
+    <ul class="checks">${[1,2,3,4,5].map(i => `<li>${e('get' + i)}</li>`).join('')}</ul>
+    ${cta}
+  </section>` },
     '': { title: t.meta_title, desc: t.meta_desc, body: `
   <header class="hero">
     <div>
       <div class="eyebrow">${e('hero_eyebrow')}</div>
       <h1>${e('hero_h1')}</h1>
       <p class="lead">${e('hero_p')}</p>
-      <a class="btn cta" href="${href('create')}">${e('hero_cta')}</a>
+      <a class="btn cta" href="${href('create')}">${esc(preview)}</a>
       <p class="note">${price}</p>
     </div>
     <a class="shotlink" href="${href('examples')}"><img class="shot" src="/examples/sofia-540.webp" srcset="/examples/sofia-540.webp 540w, /examples/sofia.webp 1080w" sizes="(max-width:820px) 80vw, 420px" width="1080" height="1440" alt="${e('hero_alt')}" fetchpriority="high"></a>
@@ -84,7 +137,7 @@ function page(lang, base, name = '') {
     <a href="${href('how-it-works')}"><h2>${e('why_h2')}</h2><p>${e('why_p2')}</p><span>${e('nav_how')}</span></a>
     <a href="${href('gift')}"><h2>${e('gift_h2')}</h2><p>${e('gift_p')}</p><span>${e('nav_gift')}</span></a>
     <a href="${href('examples')}"><h2>${e('ex_h2')}</h2><p>${e('ex_p')}</p><span>${e('nav_examples')}</span></a>
-  </section>` },
+  </section>${birthdayLink}` },
     create: { title: t.form_h2, desc: t.form_p, body: `
   <section class="first" id="create">
     <h1>${e('form_h2')}</h1><p class="sub">${e('form_p')} ${price}</p>
@@ -125,6 +178,7 @@ function page(lang, base, name = '') {
     gift: { title: t.gift_h2, desc: t.gift_p + ' ' + t.show1_p, body: `
   <section class="first">
     <h1>${e('gift_h2')}</h1><p class="sub">${e('gift_p')}</p>
+    ${birthdayLink}
     <div class="cards">${cards('gift', 5)}</div>
     <h2 class="second">${e('show_h2')}</h2>
     <div class="cards">${cards('show', 4)}</div>
