@@ -120,6 +120,31 @@ const providerOf = req => (MP_TOKEN && country(req).toUpperCase() === 'BR' ? 'mp
 const canPay = req => (providerOf(req) === 'mp' ? true : BASE_CHECKOUT);
 const dodo = (path, init = {}) => fetch(DODO_API + path, { ...init, headers: { Authorization: `Bearer ${DODO_KEY}`, 'content-type': 'application/json' } });
 
+// Optional second provider. Never change the existing regional default or coupon flows.
+const productCache = new Map();
+async function dodoOption(req) {
+  if (!DODO_KEY || DODO_ENV !== 'live' || DODO_API !== 'https://live.dodopayments.com' ||
+      providerOf(req) === 'dodo' || !canPay(req)) return false;
+  const primary = priceFor(country(req), providerOf(req)), alt = priceFor(country(req), 'dodo');
+  if (alt.currency !== primary.currency || alt.amount !== primary.amount) return false;
+  const cached = productCache.get(alt.productId);
+  if (cached && cached.until > Date.now()) return cached.ok;
+  try {
+    const r = await dodo('/products/' + alt.productId, {signal:AbortSignal.timeout(4500)});
+    const item = r.ok && await r.json();
+    const scale = ['JPY','KRW'].includes(alt.currency) ? 1 : 100;
+    const ok = !!(item && item.product_id === alt.productId && !item.is_recurring && !item.archived &&
+      item.price?.type === 'one_time_price' && item.price.currency === alt.currency &&
+      item.price.price === Math.round(alt.amount * scale) && item.price.tax_inclusive === true);
+    productCache.set(alt.productId,{ok,until:Date.now()+(ok?300000:30000)});
+    return ok;
+  } catch { return false; }
+}
+app.get('/api/payment-options', async (req,res) => {
+  res.set('Cache-Control','no-store').json({defaultProvider:providerOf(req), available:canPay(req),
+    dodo:providerOf(req)==='dodo' ? canPay(req) && DODO_ENV==='live' : await dodoOption(req)});
+});
+
 app.get('/api/config', (req, res) => {
   const cp = coupon(req.query.coupon), p = priceFor(country(req), providerOf(req), cp.percent);
   res.set('Cache-Control', 'private, no-store').json({ price: { amount: p.amount, currency: p.currency, full: p.full }, coupon: cp, demo: DEMO, checkout: canPay(req), provider: providerOf(req) });
@@ -160,7 +185,9 @@ const orderHash = order => require('crypto').createHash('sha256').update(order).
 // payment's metadata at Dodo, as a hash at PayPal), so nothing has to be stored on our side.
 app.post('/api/checkout', express.json({ limit: '4kb' }), async (req, res) => {
   try {
-    const PROV = providerOf(req);
+    const alternate = req.body?.provider === 'dodo' && providerOf(req) !== 'dodo';
+    if (alternate && (req.body.coupon || !await dodoOption(req))) throw new Error('Dodo unavailable');
+    const PROV = alternate ? 'dodo' : providerOf(req);
     if (!canPay(req)) throw new Error('Checkout is not configured.');
     const order = String((req.body || {}).order || '');
     if (!cert.verify(order, 'order')) throw new Error('Invalid order.');
@@ -303,7 +330,7 @@ app.get('/download', async (req, res) => {
     let order;
     if (req.query.mp && MP_TOKEN) order = await paidMp(String(req.query.mp), unseal(req.query.k));
     else if (req.query.pp && PROVIDER === 'paypal' && BASE_CHECKOUT) order = await paidPaypal(String(req.query.pp), req.query.k ? unseal(req.query.k) : String(req.query.o || ''));
-    else if (req.query.pay && PROVIDER === 'dodo' && BASE_CHECKOUT) order = await paidOrder(String(req.query.pay));
+    else if (req.query.pay && DODO_KEY && (PROVIDER === 'dodo' || (DODO_ENV === 'live' && DODO_API === 'https://live.dodopayments.com'))) order = await paidOrder(String(req.query.pay));
     else if (req.query.free) {
       const cp = coupon(req.query.free);
       order = unseal(req.query.k);
