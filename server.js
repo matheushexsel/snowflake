@@ -232,6 +232,34 @@ app.post('/api/checkout', express.json({ limit: '4kb' }), async (req, res) => {
   } catch (err) { res.status(400).json({ error: err.message }); }
 });
 
+const {getBirthWeather}=require('./src/weather');
+app.post('/api/day-weather',async(req,res)=>{
+  res.set('Cache-Control','no-store');
+  try{
+    const {lat,lon,date}=parseRequest({...req.body,hour:null,name:'Weather',label:'City'});
+    if(new Date(date).toISOString().slice(0,10)!==date||Date.parse(date)>Date.now()-8*864e5)throw Error();
+    const {hours}=await getBirthWeather(lat,lon,date,null);
+    const day=hours.filter(h=>h.time.startsWith(date)), noon=day.find(h=>h.time.endsWith('T12:00'));
+    if(!noon||day.length<23)throw Error();
+    res.json({min:Math.min(...day.map(h=>h.T)),max:Math.max(...day.map(h=>h.T)),rh:noon.RH});
+  }catch{res.status(422).json({error:'unavailable'})}
+});
+let births;
+app.get('/api/birth-average',async(req,res)=>{
+  const year=String(req.query.year);
+  if(!/^(19[6-9]\d|20\d\d)$/.test(year)||+year>new Date().getUTCFullYear())return res.status(400).json({});
+  try{
+    if(!births)births=Promise.all(['SP.POP.TOTL','SP.DYN.CBRT.IN'].map(async id=>{
+      const r=await fetch('https://api.worldbank.org/v2/country/WLD/indicator/'+id+'?format=json&per_page=150',{signal:AbortSignal.timeout(9000)});
+      if(!r.ok)throw Error();
+      return Object.fromEntries((await r.json())[1].map(j=>[j.date,j.value]));
+    }));
+    const [pop,rate]=await births;
+    if(!pop[year]||!rate[year])return res.status(404).json({});
+    const days=(Date.UTC(+year+1,0,1)-Date.UTC(+year,0,1))/86400000;
+    res.set('Cache-Control','public,s-maxage=86400').json({daily:Math.round(pop[year]*rate[year]/1000/days)});
+  }catch{births=null;res.status(503).json({})}
+});
 app.get('/api/places', async (req, res) => {
   try { res.json(await searchPlaces(String(req.query.q || '').slice(0, 60))); }
   catch (e) { res.status(502).json({ error: e.message }); }
