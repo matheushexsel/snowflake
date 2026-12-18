@@ -60,8 +60,9 @@ function loadPrice(code) {
 loadPrice(couponCode).catch(() => { if ($('err')) $('err').textContent = T.err_checkout; });
 
 if ($('f')) {
-const source = back.get('occasion') === 'weekday' ? 'weekday' : back.get('utm_source') === 'invite' ? 'invite' : back.get('occasion') === 'birthday' ? 'birthday' : back.get('utm_source') === 'github' ? 'github' : 'other';
-track('creator_viewed', { source });
+const toolSource = ["birth-weather","moon-phase","birthday-twins","birthday-compatibility","birthstone","our-sky","age-in-seconds","birthday-countdown","birthday-card","couple-snowflakes","family-snowflakes","on-this-day"].includes(back.get('occasion'));
+const source = toolSource ? back.get('occasion') : back.get('occasion') === 'weekday' ? 'weekday' : back.get('utm_source') === 'invite' ? 'invite' : back.get('occasion') === 'birthday' ? 'birthday' : back.get('utm_source') === 'github' ? 'github' : 'other';
+track('creator_viewed', { source, variant: toolSource && back.get('v')==='b'?'b':toolSource?'a':'other' });
 $('place').addEventListener('input', () => {
   place = null; clearTimeout(timer);
   const q = $('place').value.trim();
@@ -164,7 +165,7 @@ $('f').addEventListener('submit', async e => {
         .catch(() => {}).finally(() => { cBtn.disabled = false; }); };
     cBtn.onclick = apply; cIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); apply(); } });
     const fin = el('a', T.buy_final, 'note'); fin.href = T.refunds_url; fin.style.display = 'block';
-    track('preview_created', { type: j.info.type, source });
+    track('preview_created', { type: j.info.type, source, variant:toolSource && back.get('v')==='b'?'b':toolSource?'a':'other' });
     const promo = el('details'), summary = el('summary', T.coupon_label);
     summary.style.cursor = 'pointer';
     promo.open = !!couponPct;
