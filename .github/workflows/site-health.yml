@@ -2,7 +2,7 @@ name: Public site health
 on:
   workflow_dispatch:
   schedule:
-    - cron: '23 12 * * 2'
+    - cron: '23 12 * * *'
   push:
     branches: [main]
     paths: ['.github/workflows/site-health.yml']
@@ -19,22 +19,27 @@ jobs:
           import urllib.request as http, urllib.parse as url, xml.etree.ElementTree as ET
           from html.parser import HTMLParser
           from concurrent.futures import ThreadPoolExecutor
-          import time
+          import time, os, statistics
+          timings=[]
           base='https://bornflake.com'
           def get(u):
               assert u.startswith(base+'/'),u
               for attempt in range(3):
                   try:
+                      start=time.monotonic()
                       with http.urlopen(http.Request(u,headers={'User-Agent':'BornflakeSiteCheck/1.0','Accept-Language':'en'}),timeout=15) as r:
                           assert r.status==200 and r.url.startswith(base+'/'),u
-                          return r.read()
+                          data=r.read()
+                          timings.append(round(1000*(time.monotonic()-start)))
+                          return data
                   except Exception:
                       if attempt==2: raise
                       time.sleep(3)
           root=ET.fromstring(get(base+'/sitemap.xml'))
           pages={n.text for n in root.findall('./{*}url/{*}loc')}
           images={n.text for n in root.findall('.//{*}image/{*}loc')}
-          assert images and base+'/pt/birth-weekday' in pages
+          assert images and base+'/pt/birth-weekday' in pages and base+'/pt/tools' in pages
+          assert b'go-create' in get(base+'/lab.js')
           assert b'/sitemap.xml' in get(base+'/robots.txt')
           class Links(HTMLParser):
               def handle_starttag(self,tag,attrs):
@@ -54,5 +59,7 @@ jobs:
               assert parser.links<=pages,(u,parser.links-pages)
               if u.endswith('/birth-weekday'): assert b'weekday-form' in data,u
           with ThreadPoolExecutor(3) as pool: list(pool.map(check,sorted(pages|images)))
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as summary:
+              print(f'{len(pages)} pages · {len(images)} images · Median {statistics.median(timings)} ms · p95 {statistics.quantiles(timings,n=100)[94]:.0f} ms (GitHub runner, not user sessions)',file=summary)
           print('Verified',len(pages),'pages and',len(images),'images')
           PY
