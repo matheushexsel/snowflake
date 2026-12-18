@@ -107,9 +107,10 @@ for (const lang of LANGS) for (const name of pages.PAGES) {
 app.get('/robots.txt', (_q, res) => res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /download\nDisallow: /v/\nSitemap: ${BASE_URL}/sitemap.xml\n`));
 app.get('/sitemap.xml', (_q, res) => {
   const loc = (l, n) => BASE_URL + pages.pathFor(l, n);
+  const gallery = pages.EXAMPLES.map(x => `<image:image><image:loc>${BASE_URL}/examples/${x.slug}.jpg</image:loc></image:image>`).join('');
   const entry = n => LANGS.map(l => `<url><loc>${loc(l, n)}</loc>` + LANGS.map(a => `<xhtml:link rel="alternate" hreflang="${a}" href="${loc(a, n)}"/>`).join('') +
-    `<xhtml:link rel="alternate" hreflang="x-default" href="${loc('en', n)}"/></url>`).join('');
-  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">` +
+    `<xhtml:link rel="alternate" hreflang="x-default" href="${loc('en', n)}"/>${n === 'examples' ? gallery : ''}</url>`).join('');
+  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">` +
     pages.PAGES.map(entry).join('') + '</urlset>\n');
 });
 
