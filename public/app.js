@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id), T = window.T;
 const tr = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]);
 if ($('f')) for (let h = 0; h < 24; h++) { const p = String(h).padStart(2, '0'); $('hour').add(new Option(p + ':00 - ' + p + ':59', h)); }
 if ($('f')) $('date').max = new Date(Date.now() - 8 * 864e5).toISOString().slice(0, 10);
-let place = null, timer, priceLabel = '$19', demo = true, checkout = false;
+let place = null, timer, priceLabel = '…', demo = false, checkout = false;
 const showPrice = () => document.querySelectorAll('.price').forEach(el => { el.textContent = priceLabel; });
 
 // remember a language picked in the footer, so the home address keeps it
@@ -56,10 +56,10 @@ function loadPrice(code) {
     return c;
   });
 }
-loadPrice(couponCode).catch(() => {});
+loadPrice(couponCode).catch(() => { if ($('err')) $('err').textContent = T.err_checkout; });
 
 if ($('f')) {
-const source = back.get('utm_source') === 'invite' ? 'invite' : back.get('occasion') === 'birthday' ? 'birthday' : 'other';
+const source = back.get('utm_source') === 'invite' ? 'invite' : back.get('occasion') === 'birthday' ? 'birthday' : back.get('utm_source') === 'github' ? 'github' : 'other';
 track('creator_viewed', { source });
 $('place').addEventListener('input', () => {
   place = null; clearTimeout(timer);
@@ -124,7 +124,14 @@ $('f').addEventListener('submit', async e => {
     const facts = el('ul', null, 'facts');
     facts.append(el('li', j.info.type), el('li', T.fact_no + ' ' + j.info.id), el('li', tr(T.fact_grew, { t: s.cloudTemp, km: s.altitudeKm })), el('li', tr(T.fact_ground, { t: g.T, rh: g.RH })));
     const buy = el('button', T.buy + ': ', 'btn'); buy.id = 'buy'; buy.style.maxWidth = '420px'; buy.append(el('span', priceLabel, 'price'));
-    buy.onclick = () => {
+    buy.onclick = async () => {
+      if (priceLabel === '…') {
+        buy.disabled = true;
+        try { await loadPrice(couponCode); $('err').textContent = ''; }
+        catch { alert(T.err_checkout); }
+        finally { buy.disabled = false; }
+        return; // Show the recovered price before the buyer confirms.
+      }
       if (demo) { location.href = '/download?demo=' + encodeURIComponent(j.order); return; }
       if (!checkout) { alert(T.err_checkout); return; }
       track('checkout_opened', { type: j.info.type, source });
