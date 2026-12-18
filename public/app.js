@@ -59,7 +59,7 @@ function loadPrice(code) {
 loadPrice(couponCode).catch(() => { if ($('err')) $('err').textContent = T.err_checkout; });
 
 if ($('f')) {
-const source = back.get('utm_source') === 'invite' ? 'invite' : back.get('occasion') === 'birthday' ? 'birthday' : back.get('utm_source') === 'github' ? 'github' : 'other';
+const source = back.get('occasion') === 'weekday' ? 'weekday' : back.get('utm_source') === 'invite' ? 'invite' : back.get('occasion') === 'birthday' ? 'birthday' : back.get('utm_source') === 'github' ? 'github' : 'other';
 track('creator_viewed', { source });
 $('place').addEventListener('input', () => {
   place = null; clearTimeout(timer);
@@ -186,4 +186,43 @@ $('f').addEventListener('submit', async e => {
     $('out').replaceChildren(el('p', T.out_empty, 'muted')); $('err').textContent = err.message || T.err_generic;
   } finally { $('go').disabled = false; }
 });
+}
+
+function birthStats(birth, today, locale) {
+  const [year,month,day] = birth.split('-').map(Number);
+  const start = Date.UTC(year,month-1,day);
+  const now = Date.UTC(today.getFullYear(),today.getMonth(),today.getDate());
+  let next;
+  for(let y=today.getFullYear(); ; y++){
+    next = new Date(Date.UTC(y,month-1,day));
+    if(next >= now && next.getUTCMonth() === month-1) break;
+  }
+  const fmt = opts => new Intl.DateTimeFormat(locale,{timeZone:'UTC',...opts});
+  return [fmt({weekday:'long'}).format(start), ((now-start)/86400000).toLocaleString(locale), fmt({dateStyle:'full'}).format(next)];
+}
+if ($('weekday-form')) {
+  const field=$('birth-day'), now=new Date(), lang=document.documentElement.lang;
+  field.max=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+  const labels=JSON.parse($('day-labels').textContent);
+  field.oninput=()=>$('day-result').replaceChildren();
+  $('weekday-form').onsubmit=e=>{
+    e.preventDefault();
+    if(!field.value || !field.checkValidity()) return;
+    $('day-result').replaceChildren(...birthStats(field.value,new Date(),lang).map((value,i)=>{
+      const row=document.createElement('span'), strong=document.createElement('strong');
+      row.style.cssText='display:block;margin:1em 0';
+      strong.textContent=value;
+      row.append(labels[i],document.createElement('br'),strong);
+      return row;
+    }));
+    track('weekday_calculated');
+  };
+  $('send-tool').onclick=async()=>{
+    const url=location.origin+location.pathname+'?utm_source=invite&utm_medium=referral&utm_campaign=weekday';
+    try {
+      if(navigator.share) await navigator.share({title:document.title,url});
+      else { await navigator.clipboard.writeText(url); $('send-tool').textContent=$('send-tool').dataset.done; }
+      track('weekday_invite');
+    } catch(e){ if(e.name!=='AbortError') window.prompt(document.title,url); }
+  };
 }
