@@ -39,7 +39,8 @@ ${STATS}${extra}</head>`;
 // The site is a handful of short pages. Slugs are the same in every language.
 const { LEGAL, LEGAL_PAGES } = require('./legal');
 const CONTACT = process.env.CONTACT_EMAIL || 'hello@bornflake.com';
-const PAGES = ['', 'create', 'examples', 'how-it-works', 'gift', 'birthday-gift', 'birth-weekday', 'faq', ...LEGAL_PAGES];
+const discovery = require('./discovery');
+const PAGES = [...discovery.pages, '', 'create', 'examples', 'how-it-works', 'gift', 'birthday-gift', 'birth-weekday', 'faq', ...LEGAL_PAGES];
 const pathFor = (lang, page) => '/' + [lang === 'en' ? '' : lang, page].filter(Boolean).join('/');
 const pageUrl = (base, lang, page) => base + pathFor(lang, page);
 
@@ -182,7 +183,8 @@ function page(lang, base, name = '') {
   const toolLink = `<p class="center"><a href="${href('birth-weekday')}">${w[0]}</a></p>`;
   const birthdayLink = `<p class="center"><a href="${href('birthday-gift')}">${esc(birthday)}</a></p>`;
   const cta = `<p class="center"><a class="btn cta" href="${href('create')}">${esc(preview)}</a></p>`;
-  const P = {
+  const tool = discovery.build(lang,name,href,esc(preview),price,t);
+  const P = tool.body ? tool : {
     'birth-weekday': { title:w[0], desc:w[1], body:`
   <section class="first">
     <h1>${w[0]}</h1><p class="sub">${w[1]}</p>
@@ -231,7 +233,7 @@ function page(lang, base, name = '') {
     <a href="${href('how-it-works')}"><h2>${e('why_h2')}</h2><p>${e('why_p2')}</p><span>${e('nav_how')}</span></a>
     <a href="${href('gift')}"><h2>${e('gift_h2')}</h2><p>${e('gift_p')}</p><span>${e('nav_gift')}</span></a>
     <a href="${href('examples')}"><h2>${e('ex_h2')}</h2><p>${e('ex_p')}</p><span>${e('nav_examples')}</span></a>
-  </section>${birthdayLink}${toolLink}` },
+  </section>${tool.link}${birthdayLink}${toolLink}` },
     create: { title: t.form_h2, desc: t.form_p, body: `
   <section class="first" id="create">
     <h1>${e('form_h2')}</h1><p class="sub">${e('form_p')} ${price}</p>
@@ -323,6 +325,7 @@ ${ld.map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/<
 <main>${P.body}
 </main>
 <footer>
+  ${name === 'tools' ? '' : tool.link}
   <p><b>Bornflake</b> · ${e('foot')}</p>
   <p class="legal-links">${LEGAL_PAGES.map(p => `<a href="${href(p)}"${p === name ? ' aria-current="page"' : ''}>${esc(LEGAL[lang].links[p])}</a>`).join(' · ')} · ${esc(LEGAL[lang].links.contact)}: <a href="mailto:${CONTACT}">${CONTACT}</a></p>
   <p class="langs">${e('foot_lang')}: ${LANGS.map(l => l === lang ? `<b>${NAMES[l]}</b>` : `<a href="${pathFor(l, name)}" hreflang="${l}" lang="${l}" data-lang="${l}">${NAMES[l]}</a>`).join(' · ')}</p>
