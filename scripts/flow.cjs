@@ -2,7 +2,7 @@ const {chromium}=require('playwright'),fs=require('fs'),pages=require('../src/pa
 (async()=>{let b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
 try{let tab=await b.newPage(),errors=[],lang='pt',home=false,paid=false;
 tab.setDefaultTimeout(6000);
-tab.on('pageerror',e=>errors.push(e.message));await tab.route('**/*',r=>{let u=new URL(r.request().url),p=u.pathname;
+tab.on('pageerror',e=>errors.push(e.message));await tab.route('**/*',r=>{let u=new URL(r.request().url()),p=u.pathname;
 if(p==='/app.js'||p==='/style.css')return r.fulfill({path:'public'+p});
 if(p.startsWith('/examples/'))return r.fulfill({path:'public/examples/sofia-540.webp'});
 if(p==='/api/config')return r.fulfill({json:{price:{amount:49,currency:'BRL'},checkout:true,provider:'mp',coupon:{code:'',percent:0}}});
