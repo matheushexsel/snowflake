@@ -39,7 +39,7 @@ ${STATS}${extra}</head>`;
 // The site is a handful of short pages. Slugs are the same in every language.
 const { LEGAL, LEGAL_PAGES } = require('./legal');
 const CONTACT = process.env.CONTACT_EMAIL || 'hello@bornflake.com';
-const PAGES = ['', 'create', 'examples', 'how-it-works', 'gift', 'birthday-gift', 'faq', ...LEGAL_PAGES];
+const PAGES = ['', 'create', 'examples', 'how-it-works', 'gift', 'birthday-gift', 'birth-weekday', 'faq', ...LEGAL_PAGES];
 const pathFor = (lang, page) => '/' + [lang === 'en' ? '' : lang, page].filter(Boolean).join('/');
 const pageUrl = (base, lang, page) => base + pathFor(lang, page);
 
@@ -105,9 +105,103 @@ function page(lang, base, name = '') {
     "Crea anteprima gratuita"
   ]
 }[lang];
+  const w = {
+  "pt": [
+    "Em que dia da semana eu nasci?",
+    "Descubra o dia da semana do seu nascimento, quantos dias se passaram e em que dia da semana cai seu próximo aniversário. A data fica neste navegador.",
+    "Calcular",
+    "Dia do nascimento",
+    "Dias desde o nascimento",
+    "Próximo aniversário",
+    "E o céu naquele dia?",
+    "Use a mesma data para criar um floco de neve com o clima da sua cidade natal.",
+    "Compartilhar a calculadora",
+    "Link copiado sem a data"
+  ],
+  "en": [
+    "What day of the week was I born?",
+    "Find your birth weekday, age in days and next birthday. Your date stays in this browser.",
+    "Calculate",
+    "Born on",
+    "Days since birth",
+    "Next birthday",
+    "What about the sky that day?",
+    "Use the same date to grow a snowflake from the weather in your birthplace.",
+    "Share calculator",
+    "Link copied without your date"
+  ],
+  "es": [
+    "¿Qué día de la semana nací?",
+    "Descubre el día de tu nacimiento, tu edad en días y tu próximo cumpleaños. La fecha se queda en tu navegador.",
+    "Calcular",
+    "Día de nacimiento",
+    "Días desde tu nacimiento",
+    "Próximo cumpleaños",
+    "¿Cómo era el cielo ese día?",
+    "Crea un copo de nieve con la misma fecha y el clima de tu ciudad natal.",
+    "Compartir calculadora",
+    "Enlace copiado sin la fecha"
+  ],
+  "fr": [
+    "Quel jour de la semaine suis-je né ?",
+    "Découvrez votre jour de naissance, votre âge en jours et votre prochain anniversaire. La date reste dans votre navigateur.",
+    "Calculer",
+    "Jour de naissance",
+    "Jours depuis la naissance",
+    "Prochain anniversaire",
+    "Et le ciel ce jour-là ?",
+    "Créez un flocon à partir de cette date et de la météo de votre ville natale.",
+    "Partager le calculateur",
+    "Lien copié sans la date"
+  ],
+  "de": [
+    "An welchem Wochentag bin ich geboren?",
+    "Berechne deinen Geburtswochentag, dein Alter in Tagen und deinen nächsten Geburtstag. Das Datum bleibt in deinem Browser.",
+    "Berechnen",
+    "Geburtstag",
+    "Tage seit der Geburt",
+    "Nächster Geburtstag",
+    "Wie war der Himmel an diesem Tag?",
+    "Gestalte mit diesem Datum und dem Wetter an deinem Geburtsort eine Schneeflocke.",
+    "Rechner teilen",
+    "Link ohne Datum kopiert"
+  ],
+  "it": [
+    "In che giorno della settimana sono nato?",
+    "Scopri il giorno della tua nascita, la tua età in giorni e il tuo prossimo compleanno. La data resta nel browser.",
+    "Calcola",
+    "Giorno di nascita",
+    "Giorni dalla nascita",
+    "Prossimo compleanno",
+    "Com’era il cielo quel giorno?",
+    "Crea un fiocco di neve con la stessa data e il meteo della tua città natale.",
+    "Condividi il calcolatore",
+    "Link copiato senza la data"
+  ]
+}[lang].map(esc);
+  const toolLink = `<p class="center"><a href="${href('birth-weekday')}">${w[0]}</a></p>`;
   const birthdayLink = `<p class="center"><a href="${href('birthday-gift')}">${esc(birthday)}</a></p>`;
   const cta = `<p class="center"><a class="btn cta" href="${href('create')}">${esc(preview)}</a></p>`;
   const P = {
+    'birth-weekday': { title:w[0], desc:w[1], body:`
+  <section class="first">
+    <h1>${w[0]}</h1><p class="sub">${w[1]}</p>
+    <div class="grid">
+      <form id="weekday-form">
+        <label for="birth-day">${e('f_date')}</label>
+        <input id="birth-day" type="date" min="1583-01-01" required>
+        <button class="btn">${w[2]}</button>
+        <p aria-live="polite" id="day-result"></p>
+        <button type="button" id="send-tool" class="btn ghost" data-done="${w[9]}">${w[8]}</button>
+      </form>
+      <div><h2>${w[6]}</h2><p>${w[7]}</p>
+        <a class="btn cta" id="from-tool" href="${href('create')}?occasion=weekday">${esc(preview)}</a>
+        <p class="note">${price}</p>
+        <a href="${href('examples')}"><img src="/examples/sofia-540.webp" width="270" height="360" style="max-width:100%;height:auto" alt="${e('hero_alt')}"></a>
+      </div>
+    </div>${birthdayLink}
+    <script type="application/json" id="day-labels">${JSON.stringify(w.slice(3,6))}</script>
+  </section>` },
     'birthday-gift': { title: birthday, desc: intro, body: `
   <header class="hero">
     <div>
@@ -121,7 +215,7 @@ function page(lang, base, name = '') {
   <section><p class="sub">${esc(tip)}</p><h2>${e('get_h2')}</h2>
     <ul class="checks">${[1,2,3,4,5].map(i => `<li>${e('get' + i)}</li>`).join('')}</ul>
     ${cta.replace(href('create'), href('create') + '?occasion=birthday')}
-  </section>` },
+    ${toolLink}</section>` },
     '': { title: t.meta_title, desc: t.meta_desc, body: `
   <header class="hero">
     <div>
@@ -137,7 +231,7 @@ function page(lang, base, name = '') {
     <a href="${href('how-it-works')}"><h2>${e('why_h2')}</h2><p>${e('why_p2')}</p><span>${e('nav_how')}</span></a>
     <a href="${href('gift')}"><h2>${e('gift_h2')}</h2><p>${e('gift_p')}</p><span>${e('nav_gift')}</span></a>
     <a href="${href('examples')}"><h2>${e('ex_h2')}</h2><p>${e('ex_p')}</p><span>${e('nav_examples')}</span></a>
-  </section>${birthdayLink}` },
+  </section>${birthdayLink}${toolLink}` },
     create: { title: t.form_h2, desc: t.form_p, body: `
   <section class="first" id="create">
     <h1>${e('form_h2')}</h1><p class="sub">${e('form_p')} ${price}</p>
@@ -178,7 +272,7 @@ function page(lang, base, name = '') {
     gift: { title: t.gift_h2, desc: t.gift_p + ' ' + t.show1_p, body: `
   <section class="first">
     <h1>${e('gift_h2')}</h1><p class="sub">${e('gift_p')}</p>
-    ${birthdayLink}
+    ${birthdayLink}${toolLink}
     <div class="cards">${cards('gift', 5)}</div>
     <h2 class="second">${e('show_h2')}</h2>
     <div class="cards">${cards('show', 4)}</div>
@@ -189,7 +283,7 @@ function page(lang, base, name = '') {
     faq: { title: t.faq_h2, desc: faq.slice(0, 3).map(f => f.q).join(' '), body: `
   <section class="first">
     <h1>${e('faq_h2')}</h1>
-    <div class="faq">${faq.map(f => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')}</div>
+    ${toolLink}<div class="faq">${faq.map(f => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')}</div>
     ${cta}
   </section>` },
   }[name] || legalPage(lang, name);
