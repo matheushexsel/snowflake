@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['src/page.js', 'src/i18n.js', 'src/legal.js', '.github/workflows/indexnow.yml']
+    paths: ['src/page.js', 'src/discovery.js', 'src/journal.js', 'src/i18n.js', 'src/legal.js', '.github/workflows/indexnow.yml']
 permissions:
   contents: read
 concurrency:
@@ -36,6 +36,7 @@ jobs:
           const urlList = [...new Set([...Object.keys(next),...Object.keys(old)])].filter(u => u.startsWith(base+'/') && old[u] !== next[u]);
           async function run(){
             if (!urlList.length) return;
+            await new Promise(resolve=>setTimeout(resolve,35000));
             for(let attempt=0; attempt<18; attempt++){
               const get = async path => (await fetch(base+path,{signal:AbortSignal.timeout(12000)})).text();
               const xml = await get('/sitemap.xml');
