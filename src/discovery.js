@@ -1,6 +1,6 @@
 const routes='tools birth-weather moon-phase birthday-twins birthday-compatibility birthstone our-sky age-in-seconds birthday-countdown birthday-card couple-snowflakes family-snowflakes on-this-day'.split(' ');
 const months=Array.from({length:12},(_,i)=>`birthstone-${String(i+1).padStart(2,'0')}`);
-const pages=routes.concat(months);
+const pages=routes.concat(months,'gift-ideas');
 const dict=[
  [
   "Free birthday tools",
@@ -301,7 +301,65 @@ const desc=month>=0?title+' · '+l[2]+' · '+l[23]:i?l[info[i]]:l.slice(1,5).joi
 const source=['','https://open-meteo.com/en/docs/historical-weather-api','https://science.nasa.gov/moon/daily-moon-guide/','https://data.worldbank.org/indicator/SP.DYN.CBRT.IN','','https://www.gia.edu/birthstones','https://open-meteo.com/en/docs/historical-weather-api'][i];
 const grid=`<div class="bf-links">${routes.slice(1).map((r,j)=>`<a href="${href(r)}"><small>${String(j+1).padStart(2,'0')}</small>${l[j+1]}</a>`).join('')}<a href="${href('birth-weekday')}">${['Birth weekday','Dia da semana em que nasci','Día de nacimiento','Jour de naissance','Geburtswochentag','Giorno di nascita'][['en','pt','es','fr','de','it'].indexOf(lang)]}</a></div>`;
 const link=`<p class="center"><a href="${href('tools')}">${l[0]}</a></p>`;
-if(i<0)return {link};
+const guide=[
+ [
+  "Personalized gifts for someone who has everything",
+  "For your partner",
+  "Look up the weather on the day you met. Write the detail the forecast missed, like the café you ducked into when it started raining. Slip the note behind a print of your two snowflakes.",
+  "For a family gathering",
+  "Make a print with one snowflake per person. Leave the names off, then let everyone guess which one belongs to them. Write the answer key on the back.",
+  "For a December birthday",
+  "Give the birthday its own envelope, separate from the holiday gift. Pick a pen in the color of their birthstone and write one memory from the past year."
+ ],
+ [
+  "Presentes personalizados para quem já tem tudo",
+  "Para a namorada ou o namorado",
+  "Consulte o tempo no dia em que vocês se conheceram. Escreva o detalhe que a previsão não conta, como o café onde se esconderam da chuva. Coloque o bilhete atrás da impressão dos dois flocos.",
+  "Para reunir a família",
+  "Faça uma arte com um floco por pessoa. Deixe os nomes de fora e peça para cada um adivinhar qual é o seu. Anote o gabarito no verso, na ordem das datas que você usou.",
+  "Para quem faz aniversário em dezembro",
+  "Separe o presente de aniversário do presente de Natal. Escolha uma caneta na cor da pedra do mês e escreva no cartão uma lembrança que vocês viveram neste ano."
+ ],
+ [
+  "Regalos personalizados para quien ya lo tiene todo",
+  "Para tu pareja",
+  "Consulta el tiempo del día en que se conocieron. Escribe un detalle que el pronóstico no cuenta, como el café donde se refugiaron de la lluvia. Guarda la nota detrás de los dos copos impresos.",
+  "Para la familia",
+  "Crea un copo por persona sin poner los nombres. Cada uno debe adivinar el suyo. Escribe la solución al dorso en el orden de las fechas.",
+  "Para un cumpleaños en diciembre",
+  "Separa el regalo de cumpleaños del de Navidad. Escribe un recuerdo del año con tinta del color de su piedra de nacimiento."
+ ],
+ [
+  "Cadeaux personnalisés pour quelqu’un qui a déjà tout",
+  "Pour votre moitié",
+  "Retrouvez la météo de votre rencontre. Écrivez ce que le bulletin ne dit pas, comme le café où vous avez attendu la fin de la pluie. Glissez ce mot derrière vos deux flocons imprimés.",
+  "En famille",
+  "Créez un flocon par personne sans les noms. Chacun devine le sien. Notez les réponses au dos dans l’ordre des dates.",
+  "Pour un anniversaire en décembre",
+  "Réservez une enveloppe distincte de Noël. Avec une encre de la couleur de la pierre de naissance, racontez un souvenir de cette année."
+ ],
+ [
+  "Persönliche Geschenke für Menschen, die schon alles haben",
+  "Für den Lieblingsmenschen",
+  "Schau nach dem Wetter an eurem ersten Tag. Schreib auf, was im Wetterbericht fehlt, etwa das Café, in dem ihr vor dem Regen Schutz gesucht habt. Lege den Zettel hinter eure zwei Schneeflocken.",
+  "Für die Familie",
+  "Erstelle eine Schneeflocke pro Person. Lass alle raten, welche ihnen gehört. Schreibe die Namen in der Reihenfolge der Daten auf die Rückseite.",
+  "Zum Geburtstag im Dezember",
+  "Verpacke das Geburtstagsgeschenk getrennt vom Weihnachtsgeschenk. Schreibe eine gemeinsame Erinnerung in der Farbe des Geburtssteins auf die Karte."
+ ],
+ [
+  "Regali personalizzati per chi ha già tutto",
+  "Per la persona che ami",
+  "Scopri il meteo del primo incontro. Scrivi un dettaglio che manca nelle previsioni, come il bar dove avete aspettato che smettesse di piovere. Infila il biglietto dietro i due fiocchi stampati.",
+  "Per la famiglia",
+  "Crea un fiocco per persona e lascia che ciascuno indovini il suo. Scrivi la soluzione sul retro in ordine di data inserita.",
+  "Per un compleanno a dicembre",
+  "Separa il regalo del compleanno da quello di Natale. Scrivi un ricordo di questo anno con una penna del colore della pietra di nascita."
+ ]
+][['en','pt','es','fr','de','it'].indexOf(lang)];
+const readGuide=`<p class="center"><a href="${href('gift-ideas')}">${guide[0]}</a></p>`;
+if(name==='gift-ideas')return {title:guide[0],desc:guide[2],link,body:`<section class="first"><h1>${guide[0]}</h1><div class="prose">${[[6,10],[11],[5,9]].map((ids,k)=>`<h2>${guide[k*2+1]}</h2><p>${guide[k*2+2]}</p><p>${ids.map(id=>`<a href="${href(routes[id])}">${l[id]}</a>`).join(' · ')}</p>`).join('')}</div><p class="center"><a class="btn cta" href="${href('create')}">${preview}</a></p><p class="note center">${price}</p></section>`};
+if(i<0)return {link: ['gift','birthday-gift'].includes(name)?readGuide+link:link};
 const weather=i===1||i===6,art=i>=9&&i<=11;
 const palette='9c304b 975dc4 68c6db d6ebfd 26b78c ebdccf d83b52 9ebf48 547eff e7bbc9 f1ab54 31c7c6'.split(' ');
 const gems=i===5?`<div class="bf-links">${months.map((m,j)=>`<a href="${href(m)}"><small style="color:#${palette[j]}">◆</small>${mn(j)} · ${stone[j]}</a>`).join('')}</div>`:'';
@@ -311,9 +369,9 @@ const year=new Date().getUTCFullYear(), calendar=month<0?'':Array.from({length:n
 }).join('');
 const hints=i===5&&month>=0?`<h2 style="color:#${palette[month]}">◆ ${stone[month]}</h2><p>${mn(month)} · #${palette[month].toUpperCase()}</p>`:'';
 const body=`<style>.bf-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:12px;margin:24px 0}.bf-links a,.bf-box{padding:22px;border:1px solid #849bac55;border-radius:16px;background:#102135;color:#eff7ff;text-decoration:none}.bf-links a:hover{border-color:#acdcff}.bf-links small{display:block;color:#acdcff;margin-bottom:10px}.bf-box{min-width:0}.bf-box button,.bf-box input{margin:6px 0 12px;max-width:100%}.bf-box canvas{display:block;width:100%;max-width:320px;margin:auto;border-radius:12px}.bf-box [hidden]{display:none!important}#answer{white-space:pre-line;overflow-wrap:anywhere;font-size:1.25rem;line-height:1.6}#citylist button{display:block;width:100%;cursor:pointer;text-align:left;background:#21364c;color:white;padding:10px;border:0}</style>
-<section class="first">${i?link:''}<h1>${title}</h1>${!i?grid:`<p class="sub">${desc}${i===6?' '+l[23]:''}</p>
+<section class="first">${i?link:''}<h1>${title}</h1>${!i?readGuide+grid:`<p class="sub">${desc}${i===6?' '+l[23]:''}</p>
 <div class="grid"><form class="bf-box" id="lab">${hints}
-${Array.from({length:i===11?6:i===4||i===10?2:1},(_,j)=>`<label>${l[13]} ${[4,10,11].includes(i)?j+1:''}<input data-day type="date" ${j<2?'required':''} min="${weather?'1940':i===3?'1960':'1583'}-01-01" ${month>=0?`value="2000-${String(month+1).padStart(2,'0')}-01"`:''}></label>`).join('')}
+${Array.from({length:i===11?6:i===4||i===10?2:1},(_,j)=>`<label>${i===1||i===3||i===7||i===8?t.f_date:l[13]} ${[4,10,11].includes(i)?j+1:''}<input data-day type="date" ${j<2?'required':''} min="${weather?'1940':i===3?'1960':'1583'}-01-01" ${month>=0?`value="${year}-${String(month+1).padStart(2,'0')}-01"`:''}></label>`).join('')}
 ${i===7?`<label>${t.f_time}<input type="time" id="clock"></label>`:''}
 ${weather?`<label>${l[33]}<input id="city" required autocomplete="off" maxlength="60"></label><div id="citylist"></div>`:''}
 ${art?`<label>${l[19]}<input id="msg" maxlength="40" value="${i===9?l[18]:''}"></label>`:''}
