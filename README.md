@@ -7,6 +7,14 @@ real weather record, on a print-ready certificate with a verifiable QR code.
 
 [<img src="public/examples/sofia-540.webp" alt="Sample Bornflake birth snowflake certificate for Sofia" width="270">](https://bornflake.com/examples?utm_source=github&utm_medium=referral&utm_campaign=readme)
 
+## New release · Explore a birthday before making a print
+
+What did the sky look like on the day you were born? Try the [historical weather lookup](https://bornflake.com/birth-weather?utm_source=github&utm_medium=referral&utm_campaign=discovery&utm_content=weather) or [estimate the lunar phase](https://bornflake.com/moon-phase?utm_source=github&utm_medium=referral&utm_campaign=discovery&utm_content=moon). For a quick gift, [turn two dates into a pair of snowflakes](https://bornflake.com/couple-snowflakes?utm_source=github&utm_medium=referral&utm_campaign=discovery&utm_content=couple) and save the artwork for free.
+
+The pair uses date-based illustrations. The paid, print-ready certificate uses a crystal simulation driven by historical weather. You can preview it before buying.
+
+**Em português** · [Consulte o clima do seu nascimento](https://bornflake.com/pt/birth-weather?utm_source=github&utm_medium=referral&utm_campaign=discovery&utm_content=clima), [crie um cartão de aniversário grátis](https://bornflake.com/pt/birthday-card?utm_source=github&utm_medium=referral&utm_campaign=discovery&utm_content=cartao) ou [explore as 13 ferramentas](https://bornflake.com/pt/tools?utm_source=github&utm_medium=referral&utm_campaign=discovery&utm_content=ferramentas).
+
 ## Run locally
 
     npm install
