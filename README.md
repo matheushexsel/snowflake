@@ -1,7 +1,13 @@
-# Birth Snowflake
+# Bornflake · Birth Snowflake
 
 Turns a name, date, time and place of birth into a one-of-one snow crystal, grown from the
 real weather record, on a print-ready certificate with a verifiable QR code.
+
+[Create a free preview](https://bornflake.com/create?utm_source=github&utm_medium=referral&utm_campaign=readme) · [Ver prévia grátis em português](https://bornflake.com/pt/create?utm_source=github&utm_medium=referral&utm_campaign=readme) · [Birthday gift ideas](https://bornflake.com/birthday-gift?utm_source=github&utm_medium=referral&utm_campaign=readme)
+
+[<img src="public/examples/sofia-540.webp" alt="Sample Bornflake birth snowflake certificate for Sofia" width="270">](https://bornflake.com/examples?utm_source=github&utm_medium=referral&utm_campaign=readme)
+
+## Run locally
 
     npm install
     npm start            # http://localhost:3000  (demo checkout until Dodo Payments is configured)
