@@ -1,6 +1,128 @@
 const routes='tools birth-weather moon-phase birthday-twins birthday-compatibility birthstone our-sky age-in-seconds birthday-countdown birthday-card couple-snowflakes family-snowflakes on-this-day'.split(' ');
 const months=Array.from({length:12},(_,i)=>`birthstone-${String(i+1).padStart(2,'0')}`);
-const pages=routes.concat(months,'gift-ideas');
+const christmasSlug='christmas-clue-card';
+const christmas={
+  pt:[
+    'Presente de Natal de última hora: um cartão com três pistas',
+    'Para o amigo secreto, escreva duas pistas sobre o dia em que a pessoa nasceu e uma que só vocês entendem. Dá para jogar por mensagem ou na ceia.',
+    'Que dia da semana era?',
+    'Consulte a data de nascimento completa. Escreva só o dia da semana no cartão e guarde a data para você.',
+    'Como estava a Lua?',
+    'Use a mesma data. A fase é uma estimativa para 12h UTC. Se aparecer “Lua cheia”, desenhe um círculo iluminado em vez de escrever a resposta.',
+    'Qual detalhe entrega a pessoa?',
+    'Pense em algo que ela faz por você. Troque “é uma pessoa generosa” por “sempre deixa a última fatia de pudim pra mim”.',
+    'Um exemplo para 21 de janeiro de 2000',
+    'Nasceu numa sexta-feira. A Lua parecia um prato redondo. E sempre deixa a última fatia de pudim pra mim. Quem é meu amigo secreto?',
+    'Leia uma pista por vez e espere um palpite antes da próxima. No verso, escreva o nome e um agradecimento: “Neste Natal, a última fatia é tua.”',
+    'Se não souber o ano, use duas lembranças no lugar do dia e da Lua. Se souber a cidade e a data, escolha a cidade na lista da ferramenta de clima. Experimente trocar a pista da Lua por uma charada com a temperatura máxima estimada.',
+    'O cartão pode ser feito à mão. Para acompanhar a revelação, veja a prévia grátis do floco de nascimento. O arquivo digital para impressão é vendido à parte, sem moldura.',
+    'Fontes e limites', 'ciclo lunar', 'estimativas históricas do tempo'
+  ],
+  en:[
+    'Last-minute Christmas gift: a three-clue Secret Santa card',
+    'Write two clues about the day your Secret Santa recipient was born and one that only the two of you will get. Play by text or around the dinner table.',
+    'What day of the week was it?',
+    'Look up their full birth date. Put only the weekday on the card and keep the date to yourself.',
+    'What did the Moon look like?',
+    'Use the same date. The phase is an estimate for noon UTC. If you get a full moon, draw a bright circle instead of writing the answer.',
+    'What gives them away?',
+    'Think of a small kindness. Replace “generous” with “always saves me the last slice of pie.”',
+    'An example for January 21, 2000',
+    'Born on a Friday. The Moon looked like a round dinner plate. Always saves me the last slice of pie. Who did I draw for Secret Santa?',
+    'Read one clue at a time and wait for a guess before moving on. Write their name on the back with a thank-you: “This Christmas, the last slice is yours.”',
+    'Unsure of the year? Swap the weekday and Moon for two shared memories. If you know the city and date, pick the city from the weather tool’s list. Try replacing the Moon clue with a riddle about the estimated high temperature.',
+    'You can write the card by hand. For the reveal, preview their birth snowflake for free. The printable digital file is sold separately. No frame is included.',
+    'Sources and limitations', 'lunar cycle', 'historical weather estimates'
+  ],
+  es:[
+    'Regalo de Navidad de última hora: una tarjeta con tres pistas',
+    'Para el amigo invisible, escribe dos pistas sobre el día en que nació esa persona y una que solo ustedes dos entiendan. Pueden jugar por mensaje o durante la cena.',
+    '¿Qué día de la semana era?',
+    'Consulta la fecha de nacimiento completa. Escribe solo el día de la semana en la tarjeta y guarda la fecha para ti.',
+    '¿Qué aspecto tenía la Luna?',
+    'Usa la misma fecha. La fase es una estimación para las 12 UTC. Si sale luna llena, dibuja un círculo iluminado en vez de escribir la respuesta.',
+    '¿Qué detalle delata a esa persona?',
+    'Piensa en un gesto de cariño. Cambia “es muy generosa” por “siempre me guarda el último trozo de tarta”.',
+    'Ejemplo para el 21 de enero de 2000',
+    'Nació un viernes. La Luna parecía un plato redondo. Siempre me guarda el último trozo de tarta. ¿A quién me toca regalarle algo esta Navidad?',
+    'Lee las pistas de una en una y deja tiempo para adivinar. Al dorso, escribe su nombre y una frase de agradecimiento: “Esta Navidad, el último trozo es para ti”.',
+    'Si no sabes el año, sustituye el día y la Luna por dos recuerdos compartidos. Si sabes la ciudad y la fecha, selecciona la ciudad en la lista de la herramienta del tiempo. Puedes cambiar la pista lunar por un acertijo sobre la temperatura máxima estimada.',
+    'Puedes escribir la tarjeta a mano. Para revelar el nombre, prueba gratis la vista previa del copo de nacimiento. El archivo digital para imprimir se vende por separado, sin marco.',
+    'Fuentes y límites', 'ciclo lunar', 'estimaciones meteorológicas históricas'
+  ],
+  fr:[
+    'Cadeau de Noël de dernière minute : une carte à trois indices',
+    'Pour votre échange de cadeaux, écrivez deux indices sur le jour de naissance de la personne tirée au sort et un troisième qui vous rappelle un souvenir commun. Jouez par message ou à table.',
+    'Quel jour de la semaine était-ce ?',
+    'Cherchez le jour à partir de la date de naissance complète. Sur la carte, indiquez uniquement le jour de la semaine.',
+    'À quoi ressemblait la Lune ?',
+    'Utilisez la même date. La phase est estimée à midi UTC. Si vous obtenez une pleine lune, dessinez un disque lumineux au lieu de donner la réponse.',
+    'Quel détail trahit son identité ?',
+    'Pensez à une petite attention. Au lieu de parler de générosité, écrivez « me garde toujours la dernière part de tarte ».',
+    'Exemple pour le 21 janvier 2000',
+    'Cette personne est née un vendredi. La Lune était ronde comme une assiette. Elle me garde toujours la dernière part de tarte. À qui est destiné mon cadeau ?',
+    'Lisez un indice à la fois et attendez une proposition avant de poursuivre. Au dos, inscrivez son prénom et un mot de remerciement : « À Noël, la dernière part est pour toi. »',
+    'Si vous ignorez l’année, remplacez le jour et la Lune par deux souvenirs communs. Si vous connaissez la ville et la date, sélectionnez la ville dans la liste de l’outil météo. Essayez de remplacer la Lune par une devinette sur la température maximale estimée.',
+    'Vous pouvez écrire la carte à la main. Pour dévoiler le prénom, créez un aperçu gratuit du flocon de naissance. Le fichier numérique à imprimer est vendu séparément, sans cadre.',
+    'Sources et limites', 'cycle lunaire', 'estimations météo historiques'
+  ],
+  de:[
+    'Weihnachtsgeschenk in letzter Minute: eine Wichtelkarte mit drei Hinweisen',
+    'Verrate zwei Details über den Tag, an dem dein Wichtelkind geboren wurde. Der dritte Hinweis ist eine gemeinsame Erinnerung. Das Ratespiel funktioniert am Esstisch oder per Nachricht.',
+    'Welcher Wochentag war es?',
+    'Gib das vollständige Geburtsdatum ein. Schreib nur den Wochentag auf die Karte und behalte das Datum für dich.',
+    'Wie sah der Mond aus?',
+    'Verwende dasselbe Datum. Die Mondphase wird für 12 Uhr UTC geschätzt. Bei Vollmond kannst du statt der Antwort einen hellen Kreis zeichnen.',
+    'Welche Kleinigkeit verrät die Person?',
+    'Denk an eine nette Geste. Statt „ist großzügig“ schreibst du „hebt mir immer das letzte Stück Kuchen auf“.',
+    'Beispiel für den 21. Januar 2000',
+    'An einem Freitag geboren. Der Mond war rund wie ein Teller. Diese Person hebt mir immer das letzte Stück Kuchen auf. Wen habe ich beim Wichteln gezogen?',
+    'Lies die Hinweise einzeln vor und lass die anderen nach jedem Hinweis raten. Auf die Rückseite kommen der Name und ein Dankeschön: „Dieses Weihnachten gehört das letzte Stück dir.“',
+    'Du kennst das Jahr nicht? Ersetze Wochentag und Mond durch zwei gemeinsame Erinnerungen. Kennst du Ort und Datum, wähle den Ort in der Liste des Wetterrechners aus. Statt der Mondphase kannst du die geschätzte Höchsttemperatur erraten lassen.',
+    'Du kannst die Karte von Hand schreiben. Zeig zur Auflösung die kostenlose Vorschau der Schneeflocke zum Geburtstag. Die digitale Druckdatei ist separat erhältlich, ohne Rahmen.',
+    'Quellen und Grenzen', 'Mondzyklus', 'historische Wetterschätzungen'
+  ],
+  it:[
+    'Regalo di Natale all’ultimo minuto: un biglietto con tre indizi',
+    'Per il Babbo Natale segreto, scrivi due indizi sul giorno di nascita della persona che hai estratto e uno che capite solo voi due. Si gioca per messaggio o a tavola.',
+    'Che giorno della settimana era?',
+    'Inserisci la data di nascita completa. Sul biglietto scrivi solo il giorno della settimana e tieni la data per te.',
+    'Che aspetto aveva la Luna?',
+    'Usa la stessa data. La fase è una stima per le 12 UTC. Se esce la luna piena, disegna un cerchio luminoso invece di scrivere la risposta.',
+    'Quale dettaglio svela la persona?',
+    'Pensa a un gesto gentile. Al posto di “è una persona generosa” scrivi “mi lascia sempre l’ultima fetta di torta”.',
+    'Un esempio per il 21 gennaio 2000',
+    'Questa persona è nata di venerdì. La Luna era rotonda come un piatto. Mi lascia sempre l’ultima fetta di torta. Per chi è il mio regalo?',
+    'Leggi un indizio alla volta e aspetta una risposta prima di continuare. Sul retro scrivi il nome e un ringraziamento: “Questo Natale l’ultima fetta è tua”.',
+    'Se non conosci l’anno, sostituisci il giorno e la Luna con due ricordi condivisi. Se conosci la città e la data, seleziona la città dall’elenco dello strumento meteo. Al posto della Luna puoi far indovinare la temperatura massima stimata.',
+    'Puoi scrivere il biglietto a mano. Per svelare il nome, mostra l’anteprima gratuita del fiocco di nascita. Il file digitale da stampare si acquista a parte, senza cornice.',
+    'Fonti e limiti', 'ciclo lunare', 'stime meteo storiche'
+  ]
+};
+
+function clueCard(lang,href,preview,link,weatherLabel) {
+  const [title,desc,day,dayText,moon,moonText,memory,memoryText,example,card,play,swap,file,sources,lunar,weather]=christmas[lang];
+  return {title,desc,link,body:`
+  <section class="first">
+    <h1>${title}</h1><p class="sub">${desc}</p>
+    <ol class="steps">
+      <li><h3><a href="${href('birth-weekday')}">${day}</a></h3><p>${dayText}</p></li>
+      <li><h3><a href="${href('moon-phase')}">${moon}</a></h3><p>${moonText}</p></li>
+      <li><h3>${memory}</h3><p>${memoryText}</p></li>
+    </ol>
+    <h2 class="second">${example}</h2>
+    <div class="prose">
+      <blockquote style="margin:1.25em 0;padding:1.2em;border:1px solid var(--line);border-radius:14px;background:var(--panel);font:1.25em/1.45 Georgia,serif;color:var(--ink)">${card}</blockquote>
+      <p>${play}</p>
+      <p>${swap} <a href="${href('birth-weather')}">${weatherLabel}</a></p>
+      <p>${file}</p>
+      <p class="center"><a class="btn cta" href="${href('create')}">${preview}</a></p>
+      <p class="note center">${sources} · <a href="https://science.nasa.gov/moon/daily-moon-guide/">NASA (${lunar})</a> · <a href="https://open-meteo.com/en/docs/historical-weather-api">Open-Meteo (${weather})</a></p>
+    </div>
+  </section>`};
+}
+
+const pages=routes.concat(months,'gift-ideas',christmasSlug);
 const dict=[
  [
   "Free birthday tools",
@@ -357,8 +479,10 @@ const guide=[
   "Separa il regalo del compleanno da quello di Natale. Scrivi un ricordo di questo anno con una penna del colore della pietra di nascita."
  ]
 ][['en','pt','es','fr','de','it'].indexOf(lang)];
+if(name===christmasSlug)return clueCard(lang,href,preview,link,l[1]);
+const cardLink=`<p class="center"><a href="${href(christmasSlug)}">${christmas[lang][0]}</a></p>`;
 const readGuide=`<p class="center"><a href="${href('gift-ideas')}">${guide[0]}</a></p>`;
-if(name==='gift-ideas')return {title:guide[0],desc:guide[2],link,body:`<section class="first"><h1>${guide[0]}</h1><div class="prose">${[[6,10],[11],[5,9]].map((ids,k)=>`<h2>${guide[k*2+1]}</h2><p>${guide[k*2+2]}</p><p>${ids.map(id=>`<a href="${href(routes[id])}">${l[id]}</a>`).join(' · ')}</p>`).join('')}</div><p class="center"><a class="btn cta" href="${href('create')}">${preview}</a></p><p class="note center">${price}</p></section>`};
+if(name==='gift-ideas')return {title:guide[0],desc:guide[2],link,body:`<section class="first"><h1>${guide[0]}</h1>${cardLink}<div class="prose">${[[6,10],[11],[5,9]].map((ids,k)=>`<h2>${guide[k*2+1]}</h2><p>${guide[k*2+2]}</p><p>${ids.map(id=>`<a href="${href(routes[id])}">${l[id]}</a>`).join(' · ')}</p>`).join('')}</div><p class="center"><a class="btn cta" href="${href('create')}">${preview}</a></p><p class="note center">${price}</p></section>`};
 if(i<0)return {link: ['gift','birthday-gift'].includes(name)?readGuide+link:link};
 const weather=i===1||i===6,art=i>=9&&i<=11;
 const palette='9c304b 975dc4 68c6db d6ebfd 26b78c ebdccf d83b52 9ebf48 547eff e7bbc9 f1ab54 31c7c6'.split(' ');
@@ -369,7 +493,7 @@ const year=new Date().getUTCFullYear(), calendar=month<0?'':Array.from({length:n
 }).join('');
 const hints=i===5&&month>=0?`<h2 style="color:#${palette[month]}">◆ ${stone[month]}</h2><p>${mn(month)} · #${palette[month].toUpperCase()}</p>`:'';
 const body=`<style>.bf-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:12px;margin:24px 0}.bf-links a,.bf-box{padding:22px;border:1px solid #849bac55;border-radius:16px;background:#102135;color:#eff7ff;text-decoration:none}.bf-links a:hover{border-color:#acdcff}.bf-links small{display:block;color:#acdcff;margin-bottom:10px}.bf-box{min-width:0}.bf-box button,.bf-box input{margin:6px 0 12px;max-width:100%}.bf-box canvas{display:block;width:100%;max-width:320px;margin:auto;border-radius:12px}.bf-box [hidden]{display:none!important}#answer{white-space:pre-line;overflow-wrap:anywhere;font-size:1.25rem;line-height:1.6}#citylist button{display:block;width:100%;cursor:pointer;text-align:left;background:#21364c;color:white;padding:10px;border:0}</style>
-<section class="first">${i?link:''}<h1>${title}</h1>${!i?readGuide+grid:`<p class="sub">${desc}${i===6?' '+l[23]:''}</p>
+<section class="first">${i?link:''}<h1>${title}</h1>${!i?readGuide+cardLink+grid:`<p class="sub">${desc}${i===6?' '+l[23]:''}</p>
 <div class="grid"><form class="bf-box" id="lab">${hints}
 ${Array.from({length:i===11?6:i===4||i===10?2:1},(_,j)=>`<label>${i===1||i===3||i===7||i===8?t.f_date:l[13]} ${[4,10,11].includes(i)?j+1:''}<input data-day type="date" ${j<2?'required':''} min="${weather?'1940':i===3?'1960':'1583'}-01-01" ${month>=0?`value="${year}-${String(month+1).padStart(2,'0')}-01"`:''}></label>`).join('')}
 ${i===7?`<label>${t.f_time}<input type="time" id="clock"></label>`:''}
