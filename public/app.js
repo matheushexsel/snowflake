@@ -60,7 +60,9 @@ function loadPrice(code) {
 loadPrice(couponCode).catch(() => { if ($('err')) $('err').textContent = T.err_checkout; });
 
 const ui=T.growth;
-const channel=['invite','pinterest','whatsapp','github'].includes(back.get('utm_source'))?back.get('utm_source'):'other';
+const chatgptAds = back.get('utm_source') === 'chatgpt' && back.get('utm_medium') === 'cpc'
+  && back.get('utm_campaign') === 'bornflake_br_aniversario';
+const channel=chatgptAds ? 'chatgpt_ads' : ['invite','pinterest','whatsapp','github'].includes(back.get('utm_source'))?back.get('utm_source'):'other';
 let variant=back.get('home')==='gift'?'gift':back.get('home')==='art'?'art':'direct';
 const hero=document.querySelector('[data-home]');
 if(hero){
@@ -86,7 +88,7 @@ if($('f')&&ui){
  const blocked=new Set();
  form.addEventListener('invalid',e=>{const field=e.target.id;if(!blocked.has(field)){blocked.add(field);track('field_invalid',{field,...stats})}},true);
  const samples=T.samples;
- let index=0;
+ let index=Math.max(0,samples.findIndex(item=>item.slug===back.get('sample')));
  const jump=$('sample-jump');
  if(jump)jump.onclick=()=>{$('out').scrollIntoView({block:'start'});track('example_view',stats)};
  function decorate(img,example){
@@ -99,7 +101,14 @@ if($('f')&&ui){
   const note=document.createElement('p');note.className='note';note.textContent=ui[3];
   if(example){
    const label=document.createElement('p');label.className='note';
-   const show=()=>{const item=samples[index];img.src='/examples/'+item.slug+'-540.webp';label.textContent=img.alt=item.name+' · '+item.place};
+   const show=()=>{
+    const item=samples[index];
+    const path='/examples/'+item.slug+'-540.webp';
+    img.src=path;
+    const thumb=jump?.querySelector('img');
+    if(thumb)thumb.src=path;
+    label.textContent=img.alt=item.name+' · '+item.place;
+   };
    show();img.before(label);
    button(ui[2],()=>{index=(index+1)%samples.length;show();track('sample_changed',stats)});
    button(ui[12],()=>{$('name').focus();form.scrollIntoView({block:'center'})});
@@ -114,13 +123,16 @@ if($('f')&&ui){
   const link=document.createElement('a');link.textContent=ui[9];link.className='btn ghost';link.style.maxWidth='420px';
   link.href='https://wa.me/?text='+encodeURIComponent(ui[8]+' · '+location.origin+location.pathname+'?utm_source=whatsapp&utm_medium=referral&utm_campaign=sky');
   link.target='_blank';link.rel='noopener noreferrer';link.onclick=()=>track('whatsapp_click',stats);$('out').append(link);
+  if(matchMedia('(max-width:820px)').matches && $('out').getBoundingClientRect().top>=0){
+   $('out').scrollIntoView({block:'start'});
+  }
   track('result_seen',stats);
  });
  watcher.observe($('out'),{childList:true});
 }
 if ($('f')) {
 const toolSource = ["birth-weather","moon-phase","birthday-twins","birthday-compatibility","birthstone","our-sky","age-in-seconds","birthday-countdown","birthday-card","couple-snowflakes","family-snowflakes","on-this-day"].includes(back.get('occasion'));
-const source = toolSource ? back.get('occasion') : back.get('occasion') === 'weekday' ? 'weekday' : back.get('utm_source') === 'invite' ? 'invite' : back.get('occasion') === 'birthday' ? 'birthday' : back.get('utm_source') === 'github' ? 'github' : 'other';
+const source = back.get('occasion') === 'gallery' ? 'gallery' : toolSource ? back.get('occasion') : back.get('occasion') === 'weekday' ? 'weekday' : back.get('utm_source') === 'invite' ? 'invite' : back.get('occasion') === 'birthday' ? 'birthday' : back.get('utm_source') === 'github' ? 'github' : 'other';
 track('creator_viewed', { source,channel,home:variant, variant: toolSource && back.get('v')==='b'?'b':toolSource?'a':'other' });
 let version=0;
 const status=$('city-status');
@@ -132,7 +144,7 @@ $('place').addEventListener('input', () => {
   const current=++version;
   place=null;clearTimeout(timer);$('places').replaceChildren();$('err').textContent='';
   const q=$('place').value.trim();
-  status.textContent=q.length<2?'':ui[10];
+  status.textContent=q.length<2?ui[0]:ui[10];
   if(q.length<2)return;
   timer=setTimeout(async()=>{
     try{
@@ -142,12 +154,12 @@ $('place').addEventListener('input', () => {
       if(current!==version)return;
       if(!Array.isArray(list))throw Error();
       status.textContent=list.length?ui[0]:ui[1];
-      if(!list.length)track('city_empty',{source});
+      if(!list.length)track('city_empty',{source,channel});
       $('places').replaceChildren(...list.map(p=>{
         const li=document.createElement('li'),b=document.createElement('button');
         b.type='button';b.textContent=p.label;b.onclick=()=>choose(p);li.append(b);return li;
       }));
-    }catch{if(current===version){status.textContent=T.err_generic;track('city_error',{source})}}
+    }catch{if(current===version){status.textContent=T.err_generic;track('city_error',{source,channel})}}
   },250);
 });
 $('place').addEventListener('keydown',e=>{
@@ -158,7 +170,15 @@ $('place').addEventListener('keydown',e=>{
 const el = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
 $('f').addEventListener('submit', async e => {
   e.preventDefault(); $('err').textContent = '';
-  if (!place) { track('city_required',{source,channel,variant}); $('place').focus(); $('err').textContent = T.err_city; return; }
+  if ($('go').disabled) return;
+  if (!place) {
+    track('city_required',{source,channel,variant});
+    const first=$('places').querySelector('button');
+    (first || $('place')).focus();
+    $('err').textContent = T.err_city;
+    $('place').scrollIntoView({block:'center'});
+    return;
+  }
   track('preview_started', { source,channel,variant });
   $('sample-jump')?.remove();
   $('go').disabled = true;

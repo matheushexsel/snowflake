@@ -50,7 +50,11 @@ jobs:
           def check(u):
               data=get(u)
               if u in images:
-                  assert data.startswith(b'\xff\xd8'),u
+                  if url.urlsplit(u).path.lower().endswith('.webp'):
+                      assert data[:4]==b'RIFF' and data[8:12]==b'WEBP' and data[12:16] in (b'VP8 ',b'VP8L',b'VP8X'),u
+                      assert len(data)>20 and int.from_bytes(data[4:8],'little')+8==len(data),u
+                  else:
+                      assert data.startswith(b'\xff\xd8'),u
                   return
               parser=Links()
               parser.links=set()

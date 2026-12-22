@@ -66,15 +66,16 @@ function page(lang, base, name = '') {
   const url = pageUrl(base, lang, name);
   const faq = [1, 2, 3, 4, 5, 6, 7, 8].map(i => ({ q: t['q' + i], a: t['a' + i] }));
   const cards = (prefix, n) => Array.from({ length: n }, (_, i) => `<div><h3>${e(`${prefix}${i + 1}_h`)}</h3><p>${e(`${prefix}${i + 1}_p`)}</p></div>`).join('');
+  const galleryPreview = x => `<a class="gallery-preview" href="${href('create')}?occasion=gallery&amp;sample=${x.slug}">${esc(preview)}</a>`;
   const framedExample = x => {
     const media = base + '/examples/' + x.slug + '-frame.webp';
     const description = fill(t.ex_alt,x) + '. ' + words[lang][3];
     const pin = 'https://www.pinterest.com/pin/create/button/?' + new URLSearchParams({
       media,description,url:base+href('examples')+'?utm_source=pinterest&utm_medium=organic&utm_campaign=gallery&utm_content='+x.slug+'#frame-'+x.slug
     });
-    return `<figure id="frame-${x.slug}"><img src="${media}" alt="${esc(description)}" width="820" height="1230" loading="lazy"><figcaption><b>${esc(x.place)}</b><br><a href="${esc(pin)}" target="_blank" rel="noopener noreferrer" data-pin-sample="${x.slug}">${esc(({pt:'Salvar',en:'Save',fr:'Enregistrer',es:'Guardar',it:'Salva',de:'Merken'})[lang])} · Pinterest</a></figcaption></figure>`;
+    return `<figure id="frame-${x.slug}"><img src="${media}" alt="${esc(description)}" width="820" height="1230" loading="lazy"><figcaption><b>${esc(x.place)}</b>${galleryPreview(x)}<a href="${esc(pin)}" target="_blank" rel="noopener noreferrer" data-pin-sample="${x.slug}">${esc(({pt:'Salvar',en:'Save',fr:'Enregistrer',es:'Guardar',it:'Salva',de:'Merken'})[lang])} · Pinterest</a></figcaption></figure>`;
   };
-  const figure = x => `<figure><a href="/examples/${x.slug}.jpg"><img src="/examples/${x.slug}-540.webp" srcset="/examples/${x.slug}-540.webp 540w, /examples/${x.slug}.webp 1080w" sizes="(max-width:700px) 45vw, 320px" width="1080" height="1440" loading="lazy" alt="${esc(fill(t.ex_alt, x))}"></a><figcaption><b>${esc(x.name)}</b><br>${esc(x.place)}</figcaption></figure>`;
+  const figure = x => `<figure><a href="/examples/${x.slug}.jpg"><img src="/examples/${x.slug}-540.webp" srcset="/examples/${x.slug}-540.webp 540w, /examples/${x.slug}.webp 1080w" sizes="(max-width:700px) 45vw, 320px" width="1080" height="1440" loading="lazy" alt="${esc(fill(t.ex_alt, x))}"></a><figcaption><b>${esc(x.name)}</b><br>${esc(x.place)}${galleryPreview(x)}</figcaption></figure>`;
   const price = esc(t.hero_sub).replace('{price}', '<b class="price">…</b>');
 
   // title, description and body of each page
@@ -116,6 +117,14 @@ function page(lang, base, name = '') {
     "Crea anteprima gratuita"
   ]
 }[lang];
+  const creatorIntro = {
+    pt: 'O clima do dia e do local de nascimento dá forma ao floco.',
+    en: 'The weather at the time and place of birth shapes the snowflake.',
+    es: 'El clima del día y lugar de nacimiento da forma al copo.',
+    fr: 'La météo du jour et du lieu de naissance donne sa forme au flocon.',
+    de: 'Das Wetter am Geburtsort am Tag der Geburt formt die Schneeflocke.',
+    it: 'Il meteo del giorno e del luogo di nascita dà forma al fiocco.'
+  }[lang];
   const w = {
   "pt": [
     "Em que dia da semana eu nasci?",
@@ -247,22 +256,25 @@ function page(lang, base, name = '') {
     <a href="${href('gift')}"><h2>${e('gift_h2')}</h2><p>${e('gift_p')}</p><span>${e('nav_gift')}</span></a>
     <a href="${href('examples')}"><h2>${e('ex_h2')}</h2><p>${e('ex_p')}</p><span>${e('nav_examples')}</span></a>
   </section>${tool.link}${birthdayLink}${toolLink}` },
-    create: { title: t.form_h2, desc: t.form_p, body: `
+    create: { title: t.form_h2, desc: creatorIntro + ' ' + preview + '.', body: `
   <section class="first" id="create">
-    <h1>${e('form_h2')}</h1><p class="sub">${e('form_p')} ${price}</p>
-    <button type="button" id="sample-jump">${words[lang][7]}</button>
+    <div class="creator-intro">
+      <div><h1>${e('form_h2')}</h1><p class="sub">${esc(creatorIntro)} ${price}</p></div>
+      <button type="button" id="sample-jump"><img src="/examples/sofia-540.webp" alt="" width="72" height="96"><span>${words[lang][7]}</span></button>
+    </div>
     <div class="grid">
       <form id="f" autocomplete="off">
         <label for="name">${e('f_name')}</label>
         <input id="name" maxlength="40" required>
         <div class="row">
-          <div><label for="date">${e('f_date')}</label><input id="date" type="date" min="1940-01-01" required aria-describedby="dates"><span id="dates"></span></div>
+          <div><label for="date">${e('f_date')}</label><input id="date" type="date" min="1940-01-01" required aria-describedby="dates"></div>
           <div><label for="hour">${e('f_time')}</label><select id="hour"><option value="">${e('f_time_unknown')}</option></select></div>
         </div>
+        <span id="dates"></span>
         <label for="place">${e('f_place')}</label>
-        <input id="place" placeholder="${e('f_place_ph')}" required>
-        <span id="city-status" role="status"></span><ul class="places" id="places"></ul>
-        <button class="btn" id="go">${e('f_go')}</button>
+        <input id="place" aria-describedby="city-status" placeholder="${e('f_place_ph')}" required>
+        <span id="city-status" role="status">${esc(words[lang][0])}</span><ul class="places" id="places"></ul>
+        <button class="btn" id="go">${esc(preview)}</button>
         <p class="error" id="err" role="alert"></p>
         <p class="note">${e('f_privacy')}</p>
       </form>
@@ -342,7 +354,7 @@ ${ld.map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/<
 <nav class="top" aria-label="Bornflake">
   <a class="brand" href="${href('')}">Bornflake</a>
   <div class="links">${nav}</div>
-  <a class="pill" href="${href('create')}"${name === 'create' ? ' aria-current="page"' : ''}>${e('nav_create')}</a>
+  <a class="pill" href="${name === 'create' ? '#name' : href('create')}">${e('nav_create')}</a>
 </nav>
 <main>${P.body}
 ${framed && name!=='print-guide' && name!=='examples' ? `<section>${guide.link}${guide.figure}</section>` : ['','how-it-works','gift-ideas','tools','faq'].includes(name) ? guide.link : ''}
@@ -354,7 +366,7 @@ ${framed && name!=='print-guide' && name!=='examples' ? `<section>${guide.link}$
   <p class="langs">${e('foot_lang')}: ${LANGS.map(l => l === lang ? `<b>${NAMES[l]}</b>` : `<a href="${pathFor(l, name)}" hreflang="${l}" lang="${l}" data-lang="${l}">${NAMES[l]}</a>`).join(' · ')}</p>
 </footer>
 <script>window.T=${JSON.stringify(client).replace(/</g, '\\u003c')};</script>
-<script src="/app.js?v=frames1" defer></script>
+<script src="/app.js?v=creator2" defer></script>
 </body>
 </html>`;
   cache.set(key, html);
