@@ -122,7 +122,133 @@ function clueCard(lang,href,preview,link,weatherLabel) {
   </section>`};
 }
 
-const pages=routes.concat(months,'gift-ideas',christmasSlug);
+const januarySlug='january-birthday-gift';
+const january={
+  pt:[
+    'Presente de aniversário em janeiro com dois envelopes',
+    'Se o aniversário cai perto da virada, use o primeiro envelope para reservar uma manhã a dois. Guarde o segundo para o café de aniversário.',
+    'Marque a manhã',
+    'Confira quando chega o próximo aniversário. No primeiro envelope, escreva “Abrir na virada”. Dentro, deixe só o horário e o pedido de reservar a manhã. Combine antes se a pessoa trabalha nesse dia.',
+    'Faça as duas metades se encontrarem',
+    'A granada, pedra de janeiro, pode ser vermelha ou até verde. Recorte um coração de papel na cor preferida da pessoa, rasgue ao meio e cole uma metade em cada envelope, junto à borda. Alinhados, eles formam um coração inteiro.',
+    'Escreva o convite',
+    'Use a data de nascimento no cartão e uma frase curta, como “Hoje o café é por minha conta”. Salve a imagem e coloque a impressão no segundo envelope. No verso, escreva uma lembrança que só vocês dois entendem.',
+    'Exemplo para quarta-feira, 6 de janeiro de 2027',
+    'Na virada', 'Guarda a manhã do dia 6 pra mim? Às nove eu passo aí.',
+    'No aniversário', 'Lembra da padaria onde perdemos o ônibus por causa de um pão de queijo? Hoje vamos voltar lá. Dessa vez, sem hora pra sair. Feliz aniversário!',
+    'E se for dia 1º? Entregue o primeiro envelope na noite de 31 de dezembro e deixe o segundo encostado na xícara preferida da pessoa ao acordar. À distância, mande as duas mensagens em horários diferentes.',
+    'Para acompanhar o convite, experimente a prévia gratuita de um floco criado com a data e a cidade de nascimento. A arte final é um arquivo digital. Impressão e moldura ficam por sua conta.',
+    'Cores da granada','Calendário de janeiro'
+  ],
+  en:[
+    'A two-envelope gift for a January birthday',
+    'When a birthday falls close to New Year’s Day, use the first envelope to save a morning together. Keep the second for a birthday breakfast.',
+    'Save the morning',
+    'Check when the next birthday falls. Write “Open on New Year’s Eve” on the first envelope. Inside, give just a time and ask them to keep the morning free. Check first if they work that day.',
+    'Match the two halves',
+    'Garnet, the January birthstone, can be red or even green. Cut a paper heart in their favorite shade, tear it in two and glue one half along the edge of each envelope. Slide the envelopes together to complete the heart.',
+    'Write the invitation',
+    'Enter their birth date on the card and add a short line like “Breakfast is on me”. Save the image and slip a print into the second envelope. On the back, write down a memory only the two of you share.',
+    'An example for Wednesday, January 6, 2027',
+    'New Year’s Eve', 'Can I borrow the morning of the 6th? I’ll pick you up at nine.',
+    'Birthday', 'Remember the bakery where we missed the bus for one more cinnamon roll? We’re going back today. This time we can stay as long as we like. Happy birthday!',
+    'Born on January 1? Give them the first envelope on December 31 in the evening and prop the second against their favorite mug before they wake up. If you’re apart, send the two notes at different times.',
+    'For a keepsake to go with the invitation, preview a snowflake based on their birth date and city for free. The finished artwork is a digital file. Printing and framing are up to you.',
+    'Garnet colors','January calendar'
+  ],
+  es:[
+    'Un regalo de cumpleaños en enero con dos sobres',
+    'Si el cumpleaños cae cerca de Año Nuevo, usa el primer sobre para reservar una mañana juntos. Guarda el segundo para el desayuno de cumpleaños.',
+    'Reserva la mañana',
+    'Comprueba cuándo será el próximo cumpleaños. Escribe «Abrir en Nochevieja» en el primer sobre. Dentro, indica solo la hora y pide que deje la mañana libre. Averigua antes si trabaja ese día.',
+    'Une las dos mitades',
+    'El granate, la piedra de enero, puede ser rojo o incluso verde. Recorta un corazón de papel de su color favorito, pártelo en dos y pega una mitad en el borde de cada sobre. Al juntarlos se verá el corazón entero.',
+    'Escribe la invitación',
+    'Introduce su fecha de nacimiento en la tarjeta y añade una frase breve como «Hoy te invito a desayunar». Guarda la imagen, imprímela y métela en el segundo sobre. Al dorso, anota un recuerdo que solo ustedes dos compartan.',
+    'Ejemplo para el miércoles 6 de enero de 2027',
+    'En Nochevieja', '¿Me reservas la mañana del día 6? Paso a buscarte a las nueve.',
+    'En el cumpleaños', '¿Te acuerdas de la cafetería donde perdimos el autobús por pedir otro chocolate con churros? Hoy volvemos. Esta vez sin prisas. ¡Feliz cumpleaños!',
+    '¿Cumple años el 1 de enero? Entrega el primer sobre la noche del 31 de diciembre y deja el segundo junto a su taza favorita antes de que se despierte. Si están lejos, envía los mensajes a distintas horas.',
+    'Para acompañar la invitación, prueba gratis la vista previa de un copo creado con su fecha y ciudad de nacimiento. La obra final es un archivo digital. La impresión y el marco corren por tu cuenta.',
+    'Colores del granate','Calendario de enero'
+  ],
+  fr:[
+    'Un cadeau en deux enveloppes pour un anniversaire en janvier',
+    'Pour un anniversaire tout près du Nouvel An, réservez une matinée à deux avec la première enveloppe. Gardez la seconde pour le petit déjeuner d’anniversaire.',
+    'Réserver la matinée',
+    'Vérifiez la date du prochain anniversaire. Écrivez « À ouvrir le soir du 31 décembre » sur la première enveloppe. Glissez-y un mot qui donne juste l’heure et demande de garder la matinée libre. Vérifiez d’abord si la personne travaille ce jour-là.',
+    'Réunir les deux moitiés',
+    'Le grenat, pierre de janvier, peut être rouge ou même vert. Découpez un cœur en papier dans sa couleur préférée, déchirez-le en deux et collez une moitié au bord de chaque enveloppe. Rapprochez les enveloppes pour reformer le cœur.',
+    'Rédiger l’invitation',
+    'Saisissez sa date de naissance sur la carte et ajoutez quelques mots, par exemple « Ce matin, je t’invite ». Enregistrez l’image, imprimez-la et glissez-la dans la seconde enveloppe. Au dos, racontez un souvenir que vous êtes seuls à partager.',
+    'Un exemple pour le mercredi 6 janvier 2027',
+    'Le soir du 31', 'Tu me gardes la matinée du 6 ? Je passe te prendre à neuf heures.',
+    'Le jour de l’anniversaire', 'Tu te souviens de la boulangerie où on a raté le bus pour un deuxième croissant ? On y retourne ce matin. Cette fois, on a tout notre temps. Joyeux anniversaire !',
+    'Son anniversaire tombe le 1er janvier ? Offrez la première enveloppe le soir du 31 décembre et posez la seconde contre sa tasse préférée avant son réveil. À distance, envoyez les deux messages à des heures différentes.',
+    'Pour accompagner l’invitation, découvrez gratuitement un aperçu du flocon créé à partir de sa date et de sa ville de naissance. L’œuvre finale est un fichier numérique. L’impression et le cadre sont à votre charge.',
+    'Couleurs du grenat','Calendrier de janvier'
+  ],
+  de:[
+    'Geburtstag im Januar feiern mit einem Geschenk in zwei Umschlägen',
+    'Liegt der Geburtstag kurz nach Silvester? Mit dem ersten Umschlag reservierst du einen Vormittag zu zweit. Den zweiten hebst du für das Geburtstagsfrühstück auf.',
+    'Den Vormittag reservieren',
+    'Schau nach, wann der nächste Geburtstag ist. Auf den ersten Umschlag schreibst du „An Silvester öffnen“. Verrate darin nur die Uhrzeit und bitte darum, den Vormittag freizuhalten. Kläre vorher, ob die Person an dem Tag arbeiten muss.',
+    'Zwei Hälften zusammenfügen',
+    'Granat ist der Geburtsstein für Januar. Es gibt ihn in Rot und sogar in Grün. Schneide ein Papierherz in der Lieblingsfarbe des Geburtstagskinds aus. Reiße es in zwei Hälften und klebe je eine an den Rand eines Umschlags. Nebeneinander ergeben sie wieder ein Herz.',
+    'Die Einladung schreiben',
+    'Gib das Geburtsdatum für die Karte ein und ergänze einen kurzen Satz wie „Heute lade ich dich zum Frühstück ein“. Speichere das Bild, drucke es aus und lege es in den zweiten Umschlag. Schreib auf die Rückseite eine Erinnerung, die nur ihr beide teilt.',
+    'Ein Beispiel für Mittwoch, den 6. Januar 2027',
+    'An Silvester', 'Hältst du dir den Vormittag am 6. für mich frei? Ich hole dich um neun ab.',
+    'Am Geburtstag', 'Weißt du noch, wie wir wegen einer zweiten Zimtschnecke den Bus verpasst haben? Heute gehen wir wieder in die kleine Bäckerei. Diesmal haben wir alle Zeit der Welt. Alles Gute zum Geburtstag!',
+    'Geburtstag am 1. Januar? Überreiche den ersten Umschlag am Silvesterabend und stell den zweiten vor dem Aufwachen an die Lieblingstasse. Wenn ihr weit auseinander wohnt, verschicke die Nachrichten zu verschiedenen Zeiten.',
+    'Als Erinnerung kannst du eine Schneeflocke aus Geburtsdatum und Geburtsort gestalten. Die Vorschau ist kostenlos. Das fertige Bild erhältst du als digitale Datei. Um Druck und Rahmen kümmerst du dich selbst.',
+    'Farben des Granats','Januarkalender'
+  ],
+  it:[
+    'Un regalo in due buste per chi compie gli anni a gennaio',
+    'Se il compleanno cade vicino a Capodanno, usa la prima busta per riservare una mattina da trascorrere insieme. Tieni la seconda per la colazione di compleanno.',
+    'Blocca la mattina',
+    'Controlla quando cade il prossimo compleanno. Scrivi «Da aprire la sera del 31 dicembre» sulla prima busta. Nel biglietto indica solo l’ora e chiedi di tenere libera la mattina. Verifica prima se quel giorno la persona lavora.',
+    'Unisci le due metà',
+    'Il granato, la pietra di gennaio, può essere rosso o persino verde. Ritaglia un cuore di carta nel suo colore preferito, strappalo a metà e incolla una parte sul bordo di ogni busta. Affianca le buste per ricomporre il cuore.',
+    'Scrivi l’invito',
+    'Inserisci la sua data di nascita nel biglietto e aggiungi una frase breve come «Oggi la colazione la offro io». Salva l’immagine, stampala e infilala nella seconda busta. Sul retro scrivi un ricordo che condividete solo voi due.',
+    'Un esempio per mercoledì 6 gennaio 2027',
+    'La sera del 31', 'Mi tieni libera la mattina del 6? Passo a prenderti alle nove.',
+    'Il giorno del compleanno', 'Ti ricordi quel bar dove abbiamo perso l’autobus per ordinare un altro cornetto? Oggi ci torniamo. Stavolta possiamo restare quanto vogliamo. Buon compleanno!',
+    'Compie gli anni il primo gennaio? Consegna la prima busta la sera del 31 dicembre e appoggia la seconda alla sua tazza preferita prima che si svegli. Se siete lontani, invia i messaggi in due momenti diversi.',
+    'Per accompagnare l’invito, prova l’anteprima gratuita del fiocco creato con la data e la città di nascita. L’opera finale è un file digitale. Stampa e cornice sono a tuo carico.',
+    'Colori del granato','Calendario di gennaio'
+  ]
+};
+
+function januaryGift(lang,href,preview,link,labels){
+  const [title,desc,when,plan,color,craft,write,card,example,eve,note,birthday,invite,first,file,gem,calendar]=january[lang];
+  const steps=[
+    [when,plan,'birthday-countdown',labels[8]],
+    [color,craft,'birthstone-01',labels[5]],
+    [write,card,'birthday-card',labels[9]]
+  ];
+  return {title,desc,link,body:`
+  <section class="first">
+    <h1>${title}</h1><p class="sub">${desc}</p>
+    <ol class="steps">${steps.map(([heading,text,route,label])=>`
+      <li><h3>${heading}</h3><p>${text}</p><p><a href="${href(route)}">${label}</a></p></li>`).join('')}
+    </ol>
+    <h2 class="second">${example}</h2>
+    <div class="prose">
+      ${[[eve,note],[birthday,invite]].map(([label,message])=>`
+      <h3>${label}</h3>
+      <blockquote style="margin:1em 0;padding:1em;border-inline-start:3px solid #cb647d;background:var(--panel);font:1.2em/1.5 Georgia,serif;color:var(--ink)">${message}</blockquote>`).join('')}
+      <p>${first}</p>
+      <p>${file}</p>
+      <p class="center"><a class="btn cta" href="${href('create')}?occasion=birthday">${preview}</a></p>
+      <p class="note center"><a href="https://www.gia.edu/birthstones/january-birthstones">GIA · ${gem}</a> · <a href="https://www.timeanddate.com/calendar/monthly.html?country=33&amp;month=1&amp;year=2027">timeanddate · ${calendar}</a></p>
+    </div>
+  </section>`};
+}
+
+const pages=routes.concat(months,'gift-ideas',christmasSlug,januarySlug);
 const dict=[
  [
   "Free birthday tools",
@@ -479,8 +605,9 @@ const guide=[
   "Separa il regalo del compleanno da quello di Natale. Scrivi un ricordo di questo anno con una penna del colore della pietra di nascita."
  ]
 ][['en','pt','es','fr','de','it'].indexOf(lang)];
+if(name===januarySlug)return januaryGift(lang,href,preview,link,l);
 if(name===christmasSlug)return clueCard(lang,href,preview,link,l[1]);
-const cardLink=`<p class="center"><a href="${href(christmasSlug)}">${christmas[lang][0]}</a></p>`;
+const cardLink=`<p class="center"><a href="${href(januarySlug)}">${january[lang][0]}</a></p><p class="center"><a href="${href(christmasSlug)}">${christmas[lang][0]}</a></p>`;
 const readGuide=`<p class="center"><a href="${href('gift-ideas')}">${guide[0]}</a></p>`;
 if(name==='gift-ideas')return {title:guide[0],desc:guide[2],link,body:`<section class="first"><h1>${guide[0]}</h1>${cardLink}<div class="prose">${[[6,10],[11],[5,9]].map((ids,k)=>`<h2>${guide[k*2+1]}</h2><p>${guide[k*2+2]}</p><p>${ids.map(id=>`<a href="${href(routes[id])}">${l[id]}</a>`).join(' · ')}</p>`).join('')}</div><p class="center"><a class="btn cta" href="${href('create')}">${preview}</a></p><p class="note center">${price}</p></section>`};
 if(i<0)return {link: ['gift','birthday-gift'].includes(name)?readGuide+link:link};
