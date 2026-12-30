@@ -18,7 +18,7 @@ const DODO_KEY = process.env.DODO_API_KEY || process.env.DODO_PAYMENTS_API_KEY |
 const DODO_ENV = process.env.DODO_ENV === 'test' ? 'test' : 'live';
 const DODO_API = (process.env.DODO_API_BASE || `https://${DODO_ENV}.dodopayments.com`).replace(/\/$/, '');
 const PRODUCTION = process.env.VERCEL_ENV === 'production' || process.env.NODE_ENV === 'production';
-// PayPal (REST app credentials). When set, PayPal is the checkout instead of Dodo Payments.
+// Keep the PayPal credentials available for receipts issued before checkout switched to Dodo.
 const PROVIDER = require('./src/provider');
 const PAYPAL_ID = process.env.PAYPAL_CLIENT_ID || '', PAYPAL_SECRET = process.env.PAYPAL_CLIENT_SECRET || '';
 const PAYPAL_ENV = process.env.PAYPAL_ENV === 'live' ? 'live' : 'sandbox';
@@ -313,7 +313,7 @@ async function paidPaypal(id, order) {
   let r = await paypal('/v2/checkout/orders/' + id), o = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error('Payment could not be confirmed.');
   if (((o.purchase_units || [])[0] || {}).custom_id !== orderHash(order)) throw new Error('This payment was for a different order.');
-  if (o.status === 'APPROVED') {
+  if (o.status === 'APPROVED' && PROVIDER === 'paypal') {
     r = await paypal('/v2/checkout/orders/' + id + '/capture', { method: 'POST', headers: { 'PayPal-Request-Id': 'cap-' + id } });
     o = await r.json().catch(() => ({}));
     if (!r.ok) { console.error('capture failed', r.status, o.name || '', ((o.details || [])[0] || {}).issue || ''); throw new Error('Payment not completed.'); }
@@ -358,7 +358,7 @@ app.get('/download', async (req, res) => {
   try {
     let order;
     if (req.query.mp && MP_TOKEN) order = await paidMp(String(req.query.mp), unseal(req.query.k));
-    else if (req.query.pp && PROVIDER === 'paypal' && BASE_CHECKOUT) order = await paidPaypal(String(req.query.pp), req.query.k ? unseal(req.query.k) : String(req.query.o || ''));
+    else if (req.query.pp && PAYPAL_ID && PAYPAL_SECRET) order = await paidPaypal(String(req.query.pp), req.query.k ? unseal(req.query.k) : String(req.query.o || ''));
     else if (req.query.pay && DODO_KEY && (PROVIDER === 'dodo' || (DODO_ENV === 'live' && DODO_API === 'https://live.dodopayments.com'))) order = await paidOrder(String(req.query.pay));
     else if (req.query.free) {
       const cp = coupon(req.query.free);
