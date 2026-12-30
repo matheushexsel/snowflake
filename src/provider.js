@@ -1,4 +1,3 @@
-// Which checkout the site uses: PayPal when its credentials are set, otherwise Dodo Payments.
-// PAYMENTS=dodo or PAYMENTS=paypal forces one.
-const p = (process.env.PAYMENTS || '').toLowerCase();
-module.exports = p === 'paypal' || p === 'dodo' ? p : (process.env.PAYPAL_CLIENT_ID ? 'paypal' : 'dodo');
+// Only Dodo for international checkout. server.js selects Mercado Pago in Brazil.
+// Never create a new BornFlake PayPal order, even when legacy receipt keys are set.
+module.exports = 'dodo';
